@@ -1,0 +1,7 @@
+# Use a real contact URL or email when deploying.
+MUSICBRAINZ_USER_AGENT=OfftrackStudio/1.0 ( https://offtrack.example )
+# Optional for official YouTube descriptions and quota-backed metadata.
+YOUTUBE_API_KEY=
+# Optional app credentials for creator-enabled SoundCloud downloads.
+SOUNDCLOUD_CLIENT_ID=
+SOUNDCLOUD_CLIENT_SECRET=
