@@ -1,3 +1,4 @@
+import {inferFileName,version} from '../server/music-text.mjs'
 import {cropArt} from './art'
 import type {Track} from './model'
 export const maxBytes=40_000_000
@@ -14,8 +15,9 @@ export async function inspectAudio(blob:Blob,name:string) {
   const hash=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')
   const picture=common.picture?.find(p=>p.type==='Cover (front)')??common.picture?.[0]
   const cover=picture && picture.data.length<=12_000_000 && /^image\/(jpeg|png|webp)$/.test(picture.format)?new Blob([new Uint8Array(picture.data)],{type:picture.format}):undefined
-  return {hash,format:kind, file:name,duration:format.duration,bitrate:format.bitrate?Math.round(format.bitrate/1000):undefined,cover,tags:{
-    title:common.title||name.replace(/\.[^.]+$/,''),artist:common.artist||'',album:common.album||'',albumArtist:common.albumArtist||'',date:common.date||(common.year?String(common.year):''),genre:common.genres?.join(', ')||'',track:common.trackNumber?String(common.trackNumber):'',label:common.labels?.join(', ')||'',isrc:common.isrcs?.[0]||''
+  const inferred=inferFileName(name)
+  return {inferredFields:[...(!common.title&&inferred.title?['title' as const]:[]),...(!common.artist&&inferred.artist?['artist' as const]:[]),'version' as const],hash,format:kind, file:name,duration:format.duration,bitrate:format.bitrate?Math.round(format.bitrate/1000):undefined,cover,tags:{
+    title:common.title||inferred.title,artist:common.artist||inferred.artist,version:version(common.title||'')||inferred.version,album:common.album||'',albumArtist:common.albumArtist||'',date:common.date||(common.year?String(common.year):''),genre:common.genres?.join(', ')||'',track:common.trackNumber?String(common.trackNumber):'',label:common.labels?.join(', ')||'',isrc:common.isrcs?.[0]||''
   }}
 }
 async function decode(blob:Blob,duration?:number){

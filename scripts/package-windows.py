@@ -1,10 +1,8 @@
 """Package the built app, a verified Windows Node binary, and the Edge launcher."""
 import hashlib
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 NODE_SHA256 = "86fc4785327db5f5c7558dc6156c543b433c313e813a222e088086222ab4afa6"
@@ -32,10 +30,7 @@ def package(runtime: Path, license_file: Path, output: Path) -> None:
             # Package only public client configuration. Keep provider credentials server-side.
             environment = [line for line in env_file.read_text().splitlines() if line.startswith(allowed)]
             archive.writestr(".env", "\n".join(environment) + "\n")
-        with TemporaryDirectory() as tmp:
-            icon = Path(tmp) / "app.ico"
-            Image.open(ROOT / "public/icon-512.png").save(icon, sizes=[(16,16),(32,32),(48,48),(256,256)])
-            archive.write(icon, "public/offtrack.ico")
+        archive.write(ROOT / "public/offtrack.ico", "public/offtrack.ico")
 
 
 if __name__ == "__main__":

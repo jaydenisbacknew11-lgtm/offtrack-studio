@@ -10,7 +10,7 @@ test('only public HTTPS URLs are accepted',()=>{
 test('title cleanup preserves the version and credits',()=>{
   assert.equal(cleanTitle('Act – Song (DJ Remix) [Official Video] 🔥'),'Act – Song (DJ Remix)')
   assert.equal(version('Act – Song (DJ Remix)'),'Remix')
-  assert.equal(version('Mix (slowed + reverb)'),'Slowed')
+  assert.equal(version('Mix (slowed + reverb)'),'Slowed + reverb')
 })
 test('catalog returns exact matches and reports a provider outage',async()=>{
   const fetcher=async href=>href.startsWith('https://itunes.apple.com/')?Response.json({results:[{trackName:'Unusual Test Song',artistName:'Test Artist',collectionName:'Test Album'}]}):new Response('',{status:503})

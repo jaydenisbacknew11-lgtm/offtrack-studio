@@ -369,3 +369,8 @@ button:active:not(:disabled){transform:scale(.975)}
 }
 .installer-console button {white-space:nowrap}
 @media(max-width:650px){.installer-console{flex-direction:column}.installer-console pre{width:100%}}
+.app-mark {display:block;flex:none;border-radius:9px}
+.metadata-field {min-width:0}
+.metadata-field-meta {display:flex;justify-content:space-between;align-items:center;color:var(--muted)}
+.metadata-field-meta .icon-button {min-width:28px;min-height:28px}
+.metadata-field-meta .icon-button[aria-pressed=true] {color:var(--accent)}

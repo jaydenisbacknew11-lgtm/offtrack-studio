@@ -109,3 +109,11 @@ Open the HTTPS app in Chrome and tap **Install app**. If Chrome doesn't display 
 ### Copyable PowerShell install command
 
 The Studio home page has an **Install on Windows** section. Set `WINDOWS_INSTALLER_PATH` on the production Node server to the absolute path of the packaged ZIP. The server publishes its SHA-256 and streams the ZIP from a fixed download endpoint. Set `WINDOWS_INSTALLER_PUBLIC=true` only when PowerShell can reach that endpoint directly without a browser session. In an authenticated workspace preview, the page offers a ZIP download followed by a command that reads it from Downloads, verifies its SHA-256, extracts it, and runs the installer. The installer adds a Start-menu shortcut and opens Offtrack Studio.
+
+## Track identification on Windows
+
+Offtrack reads embedded tags and offers catalog matches after importing one file or analyzing a link. It marks filename guesses as inferred, can reuse recent successful catalog lookups offline, and keeps versioned recordings separate from original releases. Lock fields using the padlocks and save the profile to protect them during catalog and batch updates. Export creates a new tagged MP3.
+
+The Windows package runs the API on the computer itself. YouTube Data API and AcoustID keys are optional. Run `Configure-Providers.cmd` to enter your own API keys. Windows PowerShell encrypts them for your current Windows account using DPAPI. Restart the Offtrack Node process to load changes. For fingerprinting, place the official Windows x64 Chromaprint `fpcalc.exe` next to the installed `Offtrack.cmd`. With an AcoustID application key configured, open a track and select **Identify by fingerprint**. Raw audio goes only to the local process. AcoustID receives the fingerprint and duration. Fingerprint results appear as candidates, and version safeguards still apply.
+
+The official icon files are in `public/`. The Windows installer creates Start-menu and desktop shortcuts that use `offtrack.ico`. The app runs inside an Edge app window, whose taskbar treatment depends on Windows and Edge. The bundled Node executable remains the signed upstream runtime.

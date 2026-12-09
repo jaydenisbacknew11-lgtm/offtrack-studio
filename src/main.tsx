@@ -1,20 +1,21 @@
+import {version as variant} from '../server/music-text.mjs'
 import {WindowsInstall} from './windows-install'
 import {InstallAction} from './install'
 import {Account} from './account'
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {motion,MotionConfig} from 'motion/react'
-import {Activity, ArrowDownToLine, ArrowLeft, ArrowRight, AudioLines, BadgeCheck, BookOpen, Check, ChevronRight, CircleHelp, Clipboard, Disc3, Download, FileAudio, FolderOpen, Heart, History, Image as ImageIcon, LayoutGrid, Library, Link2, LoaderCircle, LogIn, Moon, Music2, Pause, Play, Plus, Search, Settings2, Share2, ShieldCheck, SlidersHorizontal, Sparkles, Sun, UploadCloud, X} from 'lucide-react'
+import {Activity, ArrowDownToLine, ArrowLeft, ArrowRight, AudioLines, BadgeCheck, BookOpen, Check, ChevronRight, CircleHelp, Clipboard, Disc3, Download, FileAudio, FolderOpen, Heart, History, Image as ImageIcon, LayoutGrid, Library, Link2, LoaderCircle, Lock, Unlock, LogIn, Moon, Music2, Pause, Play, Plus, Search, Settings2, Share2, ShieldCheck, SlidersHorizontal, Sparkles, Sun, UploadCloud, X} from 'lucide-react'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/space-grotesk'
 import './style.css'
-import {allTracks,apiGet,download,fields,fileName,newTrack,putTrack,putTracks,removeTrack,time,type Field,type Match,type Profile,type Source,type Track} from './model'
+import {allTracks,apiGet,catalogLookup,download,fields,fileName,newTrack,putTrack,putTracks,removeTrack,time,type Field,type Match,type Profile,type Source,type Track} from './model'
 import {audioBlob,exportTrack,inspectAudio,peaks,remoteAudio} from './audio'
 import {artStyles,cropArt,makeArt} from './art'
 
 type Page='Studio'|'Library'|'Favorites'|'Export history'|'Spotify guide'|'Settings'|'Account'
 const nav=[['Studio',LayoutGrid],['Library',Library],['Favorites',Heart],['Export history',History],['Spotify guide',CircleHelp],['Settings',Settings2]] as const
-const labels:Record<Field,[string,string]>={title:['Song title','Titre'],artist:['Main artist','Artiste principal'],featuring:['Featuring artists','Artistes invités'],remixer:['Remix artist','Artiste du remix'],album:['Album','Album'],albumArtist:['Album artist','Artiste de l’album'],date:['Release date','Date de sortie'],genre:['Genre','Genre'],track:['Track number','Numéro de piste'],label:['Record label','Label'],isrc:['ISRC','ISRC'],explicit:['Explicit content','Contenu explicite'],version:['Version','Version']}
+const labels:Record<Field,[string,string]>={title:['Song title','Titre'],artist:['Main artist','Artiste principal'],featuring:['Featuring artists','Artistes invités'],remixer:['Remix artist','Artiste du remix'],album:['Album','Album'],albumArtist:['Album artist','Artiste de l’album'],date:['Release date','Date de sortie'],genre:['Genre','Genre'],track:['Track number','Numéro de piste'],label:['Record label','Label'],isrc:['ISRC','ISRC'],explicit:['Explicit content','Contenu explicite'],version:['Version','Version'],originalSong:['Original song','Chanson originale']}
 const translations:Record<Page,string>={Studio:'Studio',Library:'Bibliothèque',Favorites:'Favoris','Export history':'Historique','Spotify guide':'Guide Spotify',Settings:'Réglages',Account:'Compte'}
 const placeholderWave=Array.from({length:95},()=>.15)
 function useObjectURL(blob?:Blob){
@@ -26,8 +27,7 @@ function Cover({track,large=false}:{track:Track;large?:boolean}){
   const url=useObjectURL(track.cover)
   return <div className={'cover cover-0'+(large?' cover-large':'')}>{url?<img src={url} alt=""/>:<Disc3 size={large?44:21}/>}</div>
 }
-function Mark(){return <span className="mark"><AudioLines size={23}/></span>}
-const variant=(value:string)=>value.match(/\b(remix|mash[ -]?up|sped[ -]?up|slowed|edit|bootleg|nightcore)\b/i)?.[0]||''
+function Mark(){return <img className="app-mark" src="/icon-48.png" width="36" height="36" alt=""/>}
 function StudioCredit(){
   return <span className="studio-credit">
     <svg width="25" height="25" viewBox="0 0 26 26" aria-hidden="true" focusable="false">
@@ -89,34 +89,55 @@ function App(){
   }
   const filePicker=(target:Track|null=null)=>{attach.current=target;fileInput.current?.click()}
   const importFile=async(blob:Blob,name:string,target:Track|null)=>{
-    const {tags,cover,...info}=await inspectAudio(blob,name)
-    const duplicate=tracks.find(x=>x.hash===info.hash && x.id!==target?.id)
-    if(duplicate){open(duplicate);say(t('This audio is already in your library.','Ce fichier figure déjà dans votre bibliothèque.'));return duplicate}
+    const {tags,cover,inferredFields,...info}=await inspectAudio(blob,name)
+    const duplicate=(await allTracks()).find(x=>x.hash===info.hash && x.id!==target?.id)
+    if(duplicate){open(duplicate);say(t('This audio is already in your library.','Ce fichier figure déjà dans votre bibliothèque.'));return undefined}
     const entry=target??newTrack(tags)
-    const next={...entry,...info,profile:target?{...tags,...Object.fromEntries(Object.entries(target.profile).filter(([,v])=>v))} as Profile:entry.profile,audio:blob,cover:target?.cover||cover,updated:Date.now(),edits:{...entry.edits,quality:info.format==='MP3'?0:320}}
+    const profile={...entry.profile}
+    const provenance={...entry.provenance}
+    for(const field of fields){
+      if(!target || (!target.profile[field] && !target.locks?.includes(field))){
+        if(tags[field as keyof typeof tags]){
+          profile[field]=tags[field as keyof typeof tags]
+          provenance[field]=inferredFields.includes(field as typeof inferredFields[number])?'inferred':'embedded'
+        }
+      }
+    }
+    const next={...entry,...info,profile,provenance,audio:blob,cover:target?.cover||cover,updated:Date.now(),edits:{...entry.edits,quality:info.format==='MP3'?0:320}}
     await save(next);open(next)
     return next
   }
   const importFiles=(files:File[],target:Track|null)=>void run(t('Importing audio','Importation audio'),async()=>{
     if(!files.length)return
     let count=0
+    let last:Track|undefined
     const errors:string[]=[]
     for(const file of target?files.slice(0,1):files){
-      try{await importFile(file,file.name,target);count++}catch(e){errors.push(file.name+' · '+(e as Error).message)}
+      try{last=await importFile(file,file.name,target);count++}catch(e){errors.push(file.name+' · '+(e as Error).message)}
     }
     if(errors.length)say(errors.join(' / '))
     else if(count>1)say(count+t(' tracks imported',' pistes importées'))
+    if(count===1&&files.length===1&&last?.profile.title&&navigator.onLine){
+      try{await lookup(last,true)}catch{say(t('Catalog offline. Local tags are still available.','Catalogue indisponible. Les tags locaux restent disponibles.'))}
+    }
   })
   const lookup=async(track:Track,intelligent=false)=>{
     if(!track.profile.title.trim()) throw Error(t('Enter a song title first.','Saisissez d’abord un titre.'))
-    const result=await apiGet<{matches:Match[];unavailable:string[]}>('search',{title:track.profile.title.trim(),artist:track.profile.artist.trim(),country:lang==='fr'?'FR':'US'})
+    const result=await catalogLookup({title:track.profile.title.trim(),artist:track.profile.artist.trim(),country:lang==='fr'?'FR':'US',duration:track.duration?String(Math.round(track.duration)):''})
     setMatches(result.matches)
-    if(intelligent && !track.profile.version){
+    if(result.cached)say(t('Showing cached catalog results.','Résultats du catalogue en cache.'))
+    if(intelligent && !track.profile.version && !variant(track.profile.title) && track.provenance?.artist!=='inferred'){
       const exact=result.matches.filter(m=>m.confidence==='High' && !variant(m.title||''))
-      const best=exact.find(m=>track.profile.album && m.album?.toLowerCase()===track.profile.album.toLowerCase()) ?? (exact.length===1?exact[0]:undefined)
+      const sameAlbum=exact.filter(m=>track.profile.album && m.album?.toLowerCase()===track.profile.album.toLowerCase())
+      const best=sameAlbum[0] ?? (exact.length===1?exact[0]:undefined)
       if(best){
-        const next={...track,profile:{...track.profile},match:best}
-        for(const f of fields) if(!next.profile[f] && best[f]) next.profile[f]=best[f]!
+        const next={...track,profile:{...track.profile},provenance:{...track.provenance},match:best}
+        for(const f of fields){
+          const values=[...new Set((sameAlbum.length?sameAlbum:[best]).map(candidate=>candidate[f]).filter(Boolean))]
+          if(next.profile[f] || track.locks?.includes(f) || values.length!==1)continue
+          next.profile[f]=values[0]!
+          next.provenance[f]='catalog'
+        }
         await save(next)
       }
     }
@@ -130,7 +151,7 @@ function App(){
     const platform=/^(?:www\.|m\.|music\.)?youtube\.com$|^youtu\.be$|^(?:(?:www|vm|vt)\.)?tiktok\.com$|^(?:(?:www|m|on)\.)?soundcloud\.com$|^(?:[a-z0-9-]+\.)?bandcamp\.com$/i.test(url.hostname)
     const result=platform?await apiGet<Source & {download?:string}>('import',{url:link.trim()}).catch((error:Error)=>({provider:url.hostname,title:'',direct:false,unavailable:error.message})):{provider:'Direct audio',title:decodeURIComponent(url.pathname.split('/').pop()||'').replace(/\.(mp3|m4a|wav|flac)$/i,''),direct:true}
     const {download:authorizedDownload,unavailable,...source}=result as Source & {download?:string;unavailable?:string}
-    source.url=source.direct?undefined:link.trim()
+    source.url=source.direct && url.search ? undefined : url.href
     const byline=source.provider==='Bandcamp'||source.provider==='SoundCloud'?source.title.match(/^(.*?)(?:,)? by (.+)$/i):null
     if(byline){source.title=byline[1];source.creator=byline[2]}
     const parts=source.title.split(/\s+[–—-]\s+/)
@@ -138,12 +159,12 @@ function App(){
     const versionName=source.version||variant(source.title)
     const featuring=title.match(/\s*[([](?:feat\.?|ft\.?|featuring)\s+([^\])]+)[)\]]/i)?.[1]||''
     const remixer=versionName.toLowerCase()==='remix'?title.match(/\s*[([]([^\])]+?)\s+remix[)\]]/i)?.[1]||'':''
-    let track={...newTrack({title,artist:parts.length>1?parts[0]:byline?.[2]||'',version:versionName,featuring,remixer}),source}
+    let track={...newTrack({title,artist:parts.length>1?parts[0]:byline?.[2]||'',version:versionName,featuring,remixer}),source,provenance:{title:'inferred' as const,artist:'inferred' as const,version:'inferred' as const}}
     await save(track);open(track);setLink('')
     if(unavailable)say(t('Public metadata is unavailable. The link was saved with your draft.','Les métadonnées publiques sont indisponibles. Le lien a été enregistré dans votre brouillon.'))
     if(source.direct||authorizedDownload){
       const href=authorizedDownload||link.trim()
-      try{const audio=await remoteAudio(href);const name=authorizedDownload?source.title:decodeURIComponent(new URL(href).pathname.split('/').pop()||'audio');track=await importFile(audio,name,track) as typeof track}
+      try{const audio=await remoteAudio(href);const name=authorizedDownload?source.title:decodeURIComponent(new URL(href).pathname.split('/').pop()||'audio');const imported=await importFile(audio,name,track);if(!imported){await removeTrack(track.id);setTracks(previous=>previous.filter(item=>item.id!==track.id));return}track=imported as typeof track}
       catch{say(t('Direct import unavailable. Attach the audio file to continue.','Importation directe indisponible. Ajoutez le fichier audio.'))}
     }
     if(track.profile.title)try{await lookup(track,true)}catch{say(t('Catalog lookup is temporarily unavailable.','La recherche est temporairement indisponible.'))}
@@ -200,7 +221,7 @@ function App(){
   })
   const [batchField,setBatchField]=useState<Field>('album'),[batchValue,setBatchValue]=useState('')
   const batchEdit=()=>void run(t('Saving profiles','Enregistrement'),async()=>{
-    const changed=tracks.filter(x=>selected.includes(x.id)).map(x=>({...x,updated:Date.now(),match:undefined,profile:{...x.profile,[batchField]:batchValue}}))
+    const changed=tracks.filter(x=>selected.includes(x.id)&&!x.locks?.includes(batchField)).map(x=>({...x,updated:Date.now(),match:undefined,provenance:{...x.provenance,[batchField]:'manual' as const},profile:{...x.profile,[batchField]:batchValue}}))
     await putTracks(changed);setTracks(old=>old.map(x=>changed.find(v=>v.id===x.id)??x));setBatchValue('')
     say(changed.length+t(' profiles updated.',' profils mis à jour.'))
   })
@@ -221,7 +242,14 @@ function App(){
       <header className="header"><div className="breadcrumb"><button className="icon-button" aria-expanded={!compactNav} aria-label={t('Toggle sidebar','Basculer la barre latérale')} onClick={()=>setCompactNav(!compactNav)}><LayoutGrid size={16}/></button><span>Offtrack Studio</span><ChevronRight size={14}/><strong>{shellT}</strong></div><button className="mobile-brand" onClick={()=>navigate('Studio')}><Mark/> Offtrack.</button><div className="header-tools">{page!=='Account'&&<button className="subtle account-entry" onClick={()=>navigate('Account')}><LogIn size={16}/>{t('Log in','Connexion')}</button>}<span className="private"><span/>{t('On-device processing','Traitement local')}</span><button className="icon-button" aria-label={t('Toggle theme','Changer le thème')} title={t('Toggle theme','Changer le thème')} onClick={()=>setTheme(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun size={17}/>:<Moon size={17}/>}</button><button className="icon-button language" aria-label={t('Switch to French','Passer en anglais')} onClick={()=>setLang(lang==='en'?'fr':'en')}>{lang.toUpperCase()}</button></div></header>
       <main><InstallAction t={t}/>
         <motion.div key={active?.id||page} initial={{opacity:0,y:7,scale:.996}} animate={{opacity:1,y:0,scale:1}} transition={{duration:.23}} className="page">
-        {active?<Editor key={active.id} track={active} t={t} busy={busy} save={save} run={run} say={say} attach={()=>filePicker(active)} back={()=>navigate('Studio')} matches={matches} search={draft=>void run(t('Searching catalogs','Recherche'),()=>lookup(draft))} onPlay={()=>void play(active)} playing={playing===active.id} clock={player.current?.dataset.track===active.id?clock:0} onSeek={value=>{if(player.current?.dataset.track===active.id){player.current.currentTime=value;setClock(value)}else{seek.current=value;void play(active)}}} onExport={singleExport} prepared={prepared?.id===active.id?prepared.file:null} onGuide={()=>navigate('Spotify guide')} onDelete={()=>void run(t('Removing track','Suppression'),async()=>{await removeTrack(active.id);setTracks(prev=>prev.filter(x=>x.id!==active.id));navigate('Library')})}/>
+        {active?<Editor key={active.id} track={active} t={t} busy={busy} save={save} run={run} say={say} attach={()=>filePicker(active)} back={()=>navigate('Studio')} matches={matches} onFingerprint={()=>void run(t('Matching audio fingerprint','Identification audio'),async()=>{
+          if(!active.audio)return
+          const response=await fetch('/api/fingerprint',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:active.audio,signal:AbortSignal.timeout(39000)})
+          const result=await response.json()
+          if(!response.ok)throw Error(result.error)
+          setMatches(result.matches)
+          if(!result.matches.length)say(t('No fingerprint match found.','Aucune empreinte correspondante.'))
+        })} search={draft=>void run(t('Searching catalogs','Recherche'),()=>lookup(draft))} onPlay={()=>void play(active)} playing={playing===active.id} clock={player.current?.dataset.track===active.id?clock:0} onSeek={value=>{if(player.current?.dataset.track===active.id){player.current.currentTime=value;setClock(value)}else{seek.current=value;void play(active)}}} onExport={singleExport} prepared={prepared?.id===active.id?prepared.file:null} onGuide={()=>navigate('Spotify guide')} onDelete={()=>void run(t('Removing track','Suppression'),async()=>{await removeTrack(active.id);setTracks(prev=>prev.filter(x=>x.id!==active.id));navigate('Library')})}/>
           :page==='Account'?<div className="login-view">
           <div className="login-shell">
             <div className="login-welcome"><div>
@@ -269,9 +297,13 @@ function TrackList({items,t,open,playing,onPlay,favorite,selected,select,history
   if(!items.length)return <div className="panel empty"><FolderOpen size={28}/><h3>{t('No tracks here yet','Aucune piste pour le moment')}</h3><p>{t('Imported tracks and saved drafts appear in your library.','Les pistes importées et vos brouillons apparaissent ici.')}</p></div>
   return <div className="track-list">{items.map(track=><div className="track-row" key={track.id}>{select&&<input type="checkbox" aria-label={t('Select ','Sélectionner ')+track.profile.title} checked={selected?.includes(track.id)} onChange={()=>select(track.id)}/>}<button className={'cover-button'+(playing===track.id?' is-playing':'')} disabled={!track.audio} onClick={()=>onPlay(track)} aria-label={(playing===track.id?t('Pause ','Pause '):t('Play ','Lire '))+track.profile.title}><Cover track={track}/><span>{playing===track.id?<Pause size={16} fill="currentColor"/>:<Play size={16} fill="currentColor"/>}</span></button><button className="track-name" onClick={()=>open(track)}><strong>{track.profile.title||t('Untitled track','Piste sans titre')}</strong><small>{track.profile.artist||t('Local track','Piste locale')}</small></button><span className="file-type" data-format={(track.format||'Draft').toLowerCase()}>{track.format||t('Draft','Brouillon')}</span><span className="duration">{history&&track.exported[0]?<details><summary>{new Date(track.exported[0]).toLocaleDateString()}</summary><ul>{track.exported.map((date,i)=><li key={i}>{new Date(date).toLocaleString()}</li>)}</ul></details>:track.duration?time(track.duration):'—'}</span><button className={'icon-button row-icon '+(track.favorite?'favorited':'')} aria-label={track.favorite?t('Remove favorite','Retirer des favoris'):t('Add favorite','Ajouter aux favoris')} onClick={()=>favorite(track)}><Heart size={17} fill={track.favorite?'currentColor':'none'}/></button><button className="icon-button row-icon" onClick={()=>open(track)} aria-label={t('Open track','Ouvrir la piste')}><ChevronRight size={17}/></button></div>)}</div>
 }
-type EditorProps={track:Track;t:T;busy:string;save:(tr:Track)=>Promise<void>;run:(label:string,job:()=>Promise<void>)=>Promise<void>;say:(s:string)=>void;attach:()=>void;back:()=>void;matches:Match[];search:(track:Track)=>void;onPlay:()=>void;playing:boolean;clock:number;onSeek:(n:number)=>void;onExport:(tr:Track)=>void;prepared:File|null;onGuide:()=>void;onDelete:()=>void}
-function Editor({track,t,busy,save,run,say,attach,back,matches,search,onPlay,playing,clock,onSeek,onExport,prepared,onGuide,onDelete}:EditorProps){
-  const canApply=(m:Match)=>!draft.profile.version || !!variant(m.title||'') && (draft.profile.title||'').toLowerCase().trim()===(m.title||'').toLowerCase().trim()
+type EditorProps={track:Track;t:T;busy:string;save:(tr:Track)=>Promise<void>;run:(label:string,job:()=>Promise<void>)=>Promise<void>;say:(s:string)=>void;attach:()=>void;back:()=>void;matches:Match[];onFingerprint:()=>void;search:(track:Track)=>void;onPlay:()=>void;playing:boolean;clock:number;onSeek:(n:number)=>void;onExport:(tr:Track)=>void;prepared:File|null;onGuide:()=>void;onDelete:()=>void}
+function Editor({track,t,busy,save,run,say,attach,back,matches,onFingerprint,search,onPlay,playing,clock,onSeek,onExport,prepared,onGuide,onDelete}:EditorProps){
+  const canApply=(m:Match)=>{
+    const current=draft.profile.version || variant(draft.profile.title)
+    const candidate=variant(m.title||'')
+    return current ? current.toLowerCase()===candidate.toLowerCase() && draft.profile.title.toLowerCase().trim()===m.title?.toLowerCase().trim() : !candidate
+  }
   const [tab,setTab]=useState<'profile'|'art'|'audio'>('profile')
   const [draft,setDraft]=useState(track), [wave,setWave]=useState<number[]>([]), [waveMessage,setWaveMessage]=useState('')
   const [crop,setCrop]=useState<Blob>(),[zoom,setZoom]=useState(1),[x,setX]=useState(50),[y,setY]=useState(50)
@@ -279,6 +311,13 @@ function Editor({track,t,busy,save,run,say,attach,back,matches,search,onPlay,pla
   const unsaved=useRef(false)
   const cropURL=useObjectURL(crop)
   const coverInput=useRef<HTMLInputElement>(null)
+  const [fingerprintEnabled,setFingerprintEnabled]=useState(false)
+  useEffect(()=>{
+    if(location.hostname!=='127.0.0.1')return
+    const controller=new AbortController()
+    fetch('/api/fingerprint',{signal:controller.signal}).then(async r=>r.ok?await r.json():null).then(result=>setFingerprintEnabled(!!result?.available)).catch(()=>{})
+    return ()=>controller.abort()
+  },[])
   const sound=useMemo(()=>audioBlob(track),[track.audio])
   useEffect(()=>{
     setDraft(old=>unsaved.current?{...old,audio:track.audio,format:track.format,duration:track.duration,bitrate:track.bitrate,exported:track.exported}:track)
@@ -292,7 +331,7 @@ function Editor({track,t,busy,save,run,say,attach,back,matches,search,onPlay,pla
   },[sound,track.duration])
   const update=(next:Track)=>{unsaved.current=true;setDraft(next)}
   const persist=async(next:Track)=>{await save({...next,updated:Date.now()});unsaved.current=false;setDraft({...next,updated:Date.now()})}
-  const patch=(name:Field,value:string)=>update({...draft,match:undefined,profile:{...draft.profile,[name]:value}})
+  const patch=(name:Field,value:string)=>update({...draft,match:name==='title'||name==='artist'||name==='version'?undefined:draft.match,provenance:{...draft.provenance,[name]:'manual'},profile:{...draft.profile,[name]:value}})
   const selectedArt=async(blob:Blob)=>{await persist({...draft,cover:blob});setCrop(undefined);say(t('Artwork saved.','Pochette enregistrée.'))}
   const useCover=(url:string)=>void run(t('Loading artwork','Chargement de la pochette'),async()=>{
     const response=await fetch('/api/artwork?'+new URLSearchParams({url}),{signal:AbortSignal.timeout(18000)})
@@ -307,8 +346,12 @@ function Editor({track,t,busy,save,run,say,attach,back,matches,search,onPlay,pla
       try {details=await apiGet('release',{release:m.releaseId,recording:m.recordingId})}
       catch { /* Base search data remains available. */ }
     }
-    for(const field of fields){const value=details[field]||m[field];if(value)profile[field]=value}
-    await persist({...draft,profile,match:m})
+    const provenance={...draft.provenance}
+    for(const field of fields){
+      const value=details[field]||m[field]
+      if(value && !draft.locks?.includes(field)){profile[field]=value;provenance[field]='catalog'}
+    }
+    await persist({...draft,profile,provenance,match:m})
     say(t('Catalog match applied.','Résultat appliqué.'))
   })
   const ext=draft.cover?.type==='image/png'?'png':draft.cover?.type==='image/webp'?'webp':'jpg'
@@ -326,7 +369,8 @@ function Editor({track,t,busy,save,run,say,attach,back,matches,search,onPlay,pla
       {tab==='profile'?<>
         <div className="section-title"><div><h2>{t('Track details','Détails de la piste')}</h2><p>{t('Edit the information embedded in your MP3.','Modifiez les informations intégrées au MP3.')}</p></div></div>
         {draft.profile.version&&<div className="notice">{t('Version detected or assigned. Only apply matches for this exact recording.','Version détectée ou attribuée. Appliquez uniquement un résultat pour cet enregistrement.')}</div>}
-        <div className="fields">{fields.map(field=><label key={field}>{t(...labels[field])}{field==='explicit'?<select value={draft.profile.explicit} onChange={e=>patch(field,e.target.value)}><option value="">{t('Unknown','Inconnu')}</option>{[['Explicit','Explicite'],['Not explicit','Non explicite'],['Clean','Censuré']].map(([a,b])=><option value={a} key={a}>{t(a,b)}</option>)}</select>:<input maxLength={field==='title'?180:field==='isrc'?12:150} placeholder={field==='date'?'YYYY-MM-DD':undefined} value={draft.profile[field]} onChange={e=>patch(field,e.target.value)}/>}</label>)}</div>
+        <div className="fields">{fields.map(field=><div className="metadata-field" key={field}><label>{t(...labels[field])}{field==='explicit'?<select value={draft.profile.explicit} onChange={e=>patch(field,e.target.value)}><option value="">{t('Unknown','Inconnu')}</option>{[['Explicit','Explicite'],['Not explicit','Non explicite'],['Clean','Censuré']].map(([a,b])=><option value={a} key={a}>{t(a,b)}</option>)}</select>:<input maxLength={field==='title'?180:field==='isrc'?12:150} placeholder={field==='date'?'YYYY-MM-DD':undefined} value={draft.profile[field]||''} onChange={e=>patch(field,e.target.value)}/>}</label><div className="metadata-field-meta"><small>{draft.profile[field]?(draft.provenance?.[field]==='catalog'?t('Catalog match','Résultat du catalogue'):draft.provenance?.[field]==='embedded'?t('File tag','Tag du fichier'):draft.provenance?.[field]==='inferred'?t('Inferred','Déduit'):draft.provenance?.[field]==='manual'?t('Edited','Modifié'):t('Saved','Enregistré')):t('Unavailable','Indisponible')}</small>
+        <button className="icon-button" type="button" aria-pressed={draft.locks?.includes(field)||false} aria-label={t('Lock ','Verrouiller ')+t(...labels[field])} onClick={()=>update({...draft,locks:draft.locks?.includes(field)?draft.locks.filter(value=>value!==field):[...(draft.locks||[]),field]})}>{draft.locks?.includes(field)?<Lock size={15}/>:<Unlock size={15}/>}</button></div></div>)}</div>
         <div className="action-row"><button className="primary" disabled={!!busy} onClick={()=>void run(t('Saving profile','Enregistrement'),async()=>{await persist(draft);say(t('Profile saved.','Profil enregistré.'))})}><Check size={16}/>{t('Save profile','Enregistrer')}</button><button className="subtle" onClick={()=>download(new Blob([JSON.stringify({profile:draft.profile,source:draft.source,match:draft.match},null,2)],{type:'application/json'}),fileName(draft,'json'))}>{t('Metadata JSON','Métadonnées JSON')}</button></div>
       </>:tab==='art'?<>
         <div className="section-title"><div><h2>{t('Cover artwork','Pochette')}</h2><p>{t('Generate original art, or use an image you have permission to use.','Générez une image originale ou utilisez une image autorisée.')}</p></div></div>
@@ -355,10 +399,11 @@ function Editor({track,t,busy,save,run,say,attach,back,matches,search,onPlay,pla
     <div className="edit-side">
       {!sound&&<section className="panel"><h2>{t('Attach audio','Ajouter l’audio')}</h2><p>{t('Use a copy you own or have permission to download.','Utilisez une copie que vous possédez ou que vous êtes autorisé à télécharger.')}</p><button className="primary" onClick={attach}><UploadCloud size={16}/>{t('Browse files','Parcourir')}</button></section>}
       <section className="panel"><div className="panel-heading"><span className="tile"><Sparkles size={18}/></span><h2>{t('Catalog matches','Résultats des catalogues')}</h2></div><p>{t('Compare MusicBrainz and Apple Music releases with your track.','Comparez les sorties MusicBrainz et Apple Music à votre piste.')}</p><button className="subtle" disabled={!!busy} onClick={()=>search(draft)}><Search size={16}/>{t('Search catalogs','Rechercher')}</button>
+        {fingerprintEnabled&&sound&&<button className="subtle" disabled={!!busy} title={t('Send a fingerprint and duration to AcoustID','Envoyer une empreinte et la durée à AcoustID')} onClick={onFingerprint}>{t('Identify by fingerprint','Identifier par empreinte')}</button>}
         {draft.match&&<p className="notice">{draft.match.source} · <span className="match-confidence" data-confidence={draft.match.confidence.toLowerCase()}>{t(draft.match.confidence,({High:'Élevée',Medium:'Moyenne',Low:'Faible'})[draft.match.confidence])}</span></p>}
-        {matches.slice(0,10).map((m,i)=><article className="match" key={i}><strong>{m.title} · {m.artist}</strong><small>{m.album||''} · {m.url&&/^https:\/\//.test(m.url)?<a href={m.url} target="_blank" rel="noreferrer">{m.source}</a>:m.source} · {t(m.confidence,({High:'Élevée',Medium:'Moyenne',Low:'Faible'})[m.confidence])}</small><div className="action-row"><button className="subtle" disabled={!!busy||!canApply(m)} onClick={()=>apply(m)}>{t('Apply tags','Utiliser les tags')}</button>{m.cover&&<button className="subtle" disabled={!!busy} onClick={()=>useCover(m.cover!)}>{t('Preview cover','Voir la pochette')}</button>}</div></article>)}
+        {matches.slice(0,10).map((m,i)=><article className="match" key={i}><strong>{m.title} · {m.artist}</strong><small>{m.album||''} · {m.url&&/^https:\/\//.test(m.url)?<a href={m.url} target="_blank" rel="noreferrer">{m.source}</a>:m.source} · {t(m.confidence,({High:'Élevée',Medium:'Moyenne',Low:'Faible'})[m.confidence])}</small><div className="action-row"><button className="subtle" disabled={!!busy||!canApply(m)} onClick={()=>apply(m)}>{t('Apply tags','Utiliser les tags')}</button>{m.cover&&<button className="subtle" disabled={!canApply(m)||!!busy} onClick={()=>useCover(m.cover!)}>{t('Preview cover','Voir la pochette')}</button>}</div></article>)}
       </section>
-      {draft.source&&<section className="panel"><h2>{t('Source','Source')} · {draft.source.provider}</h2><p>{draft.source.creator||''}</p>{draft.source.thumbnail&&/^https:\/\//.test(draft.source.thumbnail)&&<img className="source-thumb" src={draft.source.thumbnail} referrerPolicy="no-referrer" alt={t('Source thumbnail','Vignette de la source')}/>}<p>{draft.source.description}</p>{!draft.source.direct&&draft.source.url&&/^https:\/\//.test(draft.source.url)&&<a className="subtle inline" href={draft.source.url} target="_blank" rel="noreferrer">{t('Open source','Ouvrir la source')} <ArrowRight size={14}/></a>}</section>}
+      {draft.source&&<section className="panel"><h2>{t('Source','Source')} · {draft.source.provider}</h2><p>{draft.source.creator||''}</p>{draft.source.thumbnail&&/^https:\/\//.test(draft.source.thumbnail)&&<img className="source-thumb" src={draft.source.thumbnail} referrerPolicy="no-referrer" alt={t('Source thumbnail','Vignette de la source')}/>}<p>{draft.source.description}</p>{draft.source.url&&/^https:\/\//.test(draft.source.url)&&<a className="subtle inline" href={draft.source.url} target="_blank" rel="noreferrer">{t('Open source','Ouvrir la source')} <ArrowRight size={14}/></a>}</section>}
       <section className="panel"><button className="subtle" onClick={onGuide}><BookOpen size={16}/>{docs}</button><button className="subtle danger" onClick={()=>setConfirmation('delete')}>{t('Delete track','Supprimer la piste')}</button>
       {confirmation&&<ConfirmDialog title={confirmation==='delete'?t('Delete this track?','Supprimer cette piste ?'):t('Discard unsaved edits?','Abandonner les modifications ?')} accept={confirmation==='delete'?t('Confirm delete','Confirmer'):t('Discard edits','Abandonner')} cancel={t('Cancel','Annuler')} onAccept={confirmation==='delete'?onDelete:back} onCancel={()=>setConfirmation(null)}/>}</section>
     </div>

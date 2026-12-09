@@ -8,11 +8,12 @@ async function importFixtures(page:Page, names:string[]){
     name: name+'.wav', mimeType:'audio/wav', buffer: Buffer.from(await fixtureAudio(index).arrayBuffer())
   })))
   await page.locator('input[type=file]').first().setInputFiles(files)
-  await expect(page.getByLabel('Song title')).toHaveValue(names.at(-1)!)
+  await expect(page.getByLabel('Song title',{exact:true})).toHaveValue(names.at(-1)!)
 }
 
 
 test('import, edit, create artwork, export and reopen tagged audio',async({page},info)=>{
+  await page.route('**/api/search?*',route=>route.fulfill({json:{matches:[],unavailable:[]}}))
   const errors:string[]=[]
   page.on('pageerror',e=>errors.push(e.message))
   await page.goto('/')
@@ -21,9 +22,9 @@ test('import, edit, create artwork, export and reopen tagged audio',async({page}
   await page.screenshot({path:'/tmp/offtrack-'+info.project.name+'.png'})
   await expect(page.locator('.track-row')).toHaveCount(0)
   await importFixtures(page,['Midnight Frequency'])
-  await page.getByLabel('Main artist').fill('Offtrack Sessions')
-  await page.getByLabel('Song title').fill('Test Frequency')
-  await page.getByLabel('Record label').fill('514 Software')
+  await page.getByLabel('Main artist',{exact:true}).fill('Offtrack Sessions')
+  await page.getByLabel('Song title',{exact:true}).fill('Test Frequency')
+  await page.getByLabel('Record label',{exact:true}).fill('514 Software')
   await page.getByRole('button',{name:'Save profile'}).click()
   await page.getByRole('button',{name:'Artwork',exact:true}).click()
   await page.getByRole('button',{name:'Orbit',exact:true}).click()
@@ -53,7 +54,7 @@ test('import, edit, create artwork, export and reopen tagged audio',async({page}
   await expect(page.getByText('MP3 · 0:02',{exact:false})).toBeVisible()
   await page.locator('input[type=file]').first().setInputFiles({name:'duplicate.mp3',mimeType:'audio/mpeg',buffer:bytes})
   await expect(page.getByRole('status')).toContainText('already in your library')
-  await page.getByLabel('Song title').fill('Tag Only')
+  await page.getByLabel('Song title',{exact:true}).fill('Tag Only')
   await page.getByRole('button',{name:'Save profile'}).click()
   const tagged=page.waitForEvent('download')
   await page.getByRole('button',{name:'Export MP3'}).click()
@@ -151,4 +152,25 @@ test('Windows quick install copies a command with the archive checksum',async({p
   await panel.getByRole('button',{name:'Copy command'}).click()
   await expect(panel.getByRole('button',{name:'Copied'})).toBeVisible()
   expect(await page.evaluate(()=>navigator.clipboard.readText())).toContain('Get-FileHash -Algorithm SHA256')
+})
+
+test('inferred versions are protected from original catalog tags and cover art',async({page})=>{
+  await page.route('**/api/search?*',route=>route.fulfill({json:{
+    unavailable:[],matches:[{title:'Track Name',artist:'Test Artist',album:'Original',source:'MusicBrainz',confidence:'High',cover:'https://example.org/art.jpg'}]
+  }}))
+  await page.goto('/')
+  await page.locator('input[type=file]').first().setInputFiles({
+    name:'01 - Test Artist - Track Name (Slowed + Reverb).wav',
+    mimeType:'audio/wav',buffer:Buffer.from(await fixtureAudio(0).arrayBuffer())
+  })
+  await expect(page.getByLabel('Song title',{exact:true})).toHaveValue('Track Name (Slowed + Reverb)')
+  await expect(page.getByLabel('Version',{exact:true})).toHaveValue('Slowed + reverb')
+  await expect(page.getByRole('button',{name:'Apply tags'})).toBeDisabled()
+  await expect(page.getByRole('button',{name:'Preview cover'})).toBeDisabled()
+  await page.getByRole('button',{name:'Lock Genre',exact:true}).click()
+  await page.getByRole('button',{name:'Save profile',exact:true}).click()
+  await expect(page.getByRole('status')).toContainText('Profile saved')
+  await page.getByRole('button',{name:'Library',exact:true}).click()
+  await page.getByRole('button',{name:/^Track Name \(Slowed/}).click()
+  await expect(page.getByRole('button',{name:'Lock Genre',exact:true})).toHaveAttribute('aria-pressed','true')
 })

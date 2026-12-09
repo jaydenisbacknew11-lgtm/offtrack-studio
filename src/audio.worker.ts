@@ -19,7 +19,7 @@ self.onmessage=(e:MessageEvent<Job & {profile:Profile;cover?:ArrayBuffer}>)=>{
     if(profile.track) tag.setFrame('TRCK',profile.track)
     if(profile.label) tag.setFrame('TPUB',profile.label)
     if(profile.isrc) tag.setFrame('TSRC',profile.isrc)
-    for(const [description,value] of Object.entries({VERSION:profile.version,EXPLICIT:profile.explicit,RELEASEDATE:profile.date,FEATURING:profile.featuring})){
+    for(const [description,value] of Object.entries({VERSION:profile.version,ORIGINALSONG:profile.originalSong,EXPLICIT:profile.explicit,RELEASEDATE:profile.date,FEATURING:profile.featuring})){
       if(value) tag.setFrame('TXXX',{description,value})
     }
     if(cover) tag.setFrame('APIC',{type:3,data:cover,description:'Cover'})

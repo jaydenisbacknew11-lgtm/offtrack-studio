@@ -1,3 +1,5 @@
+import {cleanTitle, version} from './music-text.mjs'
+export {cleanTitle, version} from './music-text.mjs'
 const WINDOW = 60_000
 const buckets = new Map()
 const cache = new Map()
@@ -17,12 +19,6 @@ export function identify(host) {
   if (['soundcloud.com','www.soundcloud.com','on.soundcloud.com','m.soundcloud.com'].includes(host)) return 'SoundCloud'
   if (host.endsWith('.bandcamp.com') || host === 'bandcamp.com') return 'Bandcamp'
   return 'Direct audio'
-}
-export function cleanTitle(title) {
-  return title.replace(/\s*[[(](?:official (?:music )?(?:video|audio|visualizer)|lyrics?|lyric video|visualizer|hd|4k|hq|free download)[\])]\s*/gi,' ').replace(/[\p{Extended_Pictographic}\uFE0F]/gu,'').replace(/\s+/g,' ').trim()
-}
-export function version(title) {
-  return /\bmash[ -]?up\b/i.test(title) ? 'Mashup' : /\bsped[ -]?up\b|\bnightcore\b/i.test(title) ? 'Sped up' : /\bslowed\b/i.test(title) ? 'Slowed' : /\bremix\b|\bbootleg\b/i.test(title) ? 'Remix' : /\bedit\b/i.test(title) ? 'Edit' : ''
 }
 const plain = (v,n=350) => typeof v === 'string' ? v.slice(0,n) : ''
 async function read(response, max) {
@@ -45,7 +41,13 @@ async function upstream(url, fetcher, headers = {}, timeout = 8000) {
   return fetcher(url, {headers, signal: AbortSignal.timeout(timeout), redirect:'manual'})
 }
 async function getJSON(url, f, h, timeout) {
-  return JSON.parse(await (await read(await upstream(url,f,h,timeout), 750_000)).text())
+  let response=await upstream(url,f,h,timeout)
+  if([502,503,504].includes(response.status) && !response.headers.has('retry-after')){
+    await response.body?.cancel()
+    await new Promise(resolve=>setTimeout(resolve,1100))
+    response=await upstream(url,f,h,Math.min(timeout||8000,3000))
+  }
+  return JSON.parse(await (await read(response, 750_000)).text())
 }
 const query = (base, args) => base+'?'+new URLSearchParams(args)
 function norm(s) { return (s||'').toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu,' ').trim() }
@@ -54,10 +56,11 @@ function score(title, artist, name, by) {
   if (t===n && a && a===b) return 'High'
   return t===n || (t && n && (t.includes(n)||n.includes(t))) ? 'Medium' : 'Low'
 }
-async function catalog(title, artist, env, f, country = 'US') {
+async function catalog(title, artist, env, f, country = 'US', duration = 0) {
+  const confidence = (name, by, milliseconds) => duration && milliseconds && Math.abs(duration-milliseconds/1000)>Math.max(8,duration*.08) ? 'Low' : score(title,artist,name,by)
   const apple = async () => {
     const data = await getJSON(query('https://itunes.apple.com/search',{term:[title,artist].filter(Boolean).join(' '),entity:'song',limit:'8',country}), f)
-    return (data.results||[]).map(row=>({source:'Apple Music',title:plain(row.trackName),artist:plain(row.artistName),album:plain(row.collectionName),date:plain(row.releaseDate,10),genre:plain(row.primaryGenreName),track:String(row.trackNumber||''),explicit:row.trackExplicitness==='explicit'?'Explicit':row.trackExplicitness==='cleaned'?'Clean':row.trackExplicitness==='notExplicit'?'Not explicit':'',cover:plain(row.artworkUrl100,600).replace(/100x100bb/, '600x600bb'),url:plain(row.trackViewUrl,600),confidence:score(title,artist,row.trackName,row.artistName)}))
+    return (data.results||[]).map(row=>({source:'Apple Music',title:plain(row.trackName),artist:plain(row.artistName),album:plain(row.collectionName),date:plain(row.releaseDate,10),genre:plain(row.primaryGenreName),track:String(row.trackNumber||''),explicit:row.trackExplicitness==='explicit'?'Explicit':row.trackExplicitness==='cleaned'?'Clean':row.trackExplicitness==='notExplicit'?'Not explicit':'',cover:plain(row.artworkUrl100,600).replace(/100x100bb/, '600x600bb'),url:plain(row.trackViewUrl,600),confidence:confidence(row.trackName,row.artistName,row.trackTimeMillis)}))
   }
   const mb = async () => {
     const now = Date.now()
@@ -68,7 +71,7 @@ async function catalog(title, artist, env, f, country = 'US') {
     return (data.recordings||[]).flatMap(row=>{
       const releases = (row.releases||[]).slice(0,2)
       const by=(row['artist-credit']||[]).map(v=>v.name+(v.joinphrase||'')).join('')
-      return (releases.length?releases:[{}]).map(rel=>({source:'MusicBrainz',releaseId:plain(rel.id,36),recordingId:plain(row.id,36),title:plain(row.title),artist:plain(by),featuring:(row['artist-credit']||[]).slice(1).filter((_,i)=>/feat/i.test(row['artist-credit'][i].joinphrase||'')).map(a=>a.name).join(', '),album:plain(rel.title),date:plain(rel.date||row['first-release-date'],10),track:plain(rel.media?.[0]?.track?.[0]?.number,12),label:plain(rel['label-info']?.[0]?.label?.name),albumArtist:(rel['artist-credit']||[]).map(v=>v.name+(v.joinphrase||'')).join(''),isrc:plain(row.isrcs?.[0],12),cover:rel.id?'https://coverartarchive.org/release/'+rel.id+'/front-500':'',url:'https://musicbrainz.org/recording/'+row.id,confidence:score(title,artist,row.title,by)}))
+      return (releases.length?releases:[{}]).map(rel=>({source:'MusicBrainz',releaseId:plain(rel.id,36),recordingId:plain(row.id,36),title:plain(row.title),artist:plain(by),featuring:(row['artist-credit']||[]).slice(1).filter((_,i)=>/feat/i.test(row['artist-credit'][i].joinphrase||'')).map(a=>a.name).join(', '),album:plain(rel.title),date:plain(rel.date||row['first-release-date'],10),track:plain(rel.media?.[0]?.track?.[0]?.number,12),label:plain(rel['label-info']?.[0]?.label?.name),albumArtist:(rel['artist-credit']||[]).map(v=>v.name+(v.joinphrase||'')).join(''),isrc:plain(row.isrcs?.[0],12),cover:rel.id?'https://coverartarchive.org/release/'+rel.id+'/front-500':'',url:'https://musicbrainz.org/recording/'+row.id,confidence:confidence(row.title,by,row.length)}))
     })
   }
   const results = await Promise.allSettled([apple(),mb()])
@@ -200,7 +203,7 @@ export async function api(request,env={},f=fetch) {
     else if(pathname==='/api/search') {
       const title=p.get('title')?.trim(), artist=p.get('artist')?.trim()||''
       if(!title || title.length>180 || artist.length>150) return json({error:'Enter a song title up to 180 characters.'},400)
-      value=await catalog(title,artist,env,f,p.get('country')==='FR'?'FR':'US')
+      value=await catalog(title,artist,env,f,p.get('country')==='FR'?'FR':'US',Math.max(0,Math.min(36000,Number(p.get('duration'))||0)))
     } else if(pathname==='/api/release') {
       const releaseId=p.get('release'),recordingId=p.get('recording')
       const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
