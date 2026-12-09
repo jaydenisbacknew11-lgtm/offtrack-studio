@@ -33,11 +33,9 @@ self.addEventListener('fetch',e=>{
  if(e.request.method!=='GET'||url.origin!==location.origin||url.pathname.startsWith('/api/')||!FILES.includes(url.pathname)&&e.request.mode!=='navigate') return;
  e.respondWith(caches.open(KEY).then(async c=>{
    if(e.request.mode==='navigate') {
-     if(url.pathname==='/welcome.html') {
-       try {const response=await fetch(e.request); if(response.ok) return response} catch {}
-       return (await c.match('/welcome.html'))||Response.error()
-     }
-     return (await c.match('/',{ignoreVary:true}))||fetch(e.request)
+     try {const response=await fetch(e.request); if(response.ok) return response} catch {}
+     const fallback=url.pathname==='/welcome.html'?'/welcome.html':'/'
+     return (await c.match(fallback))||Response.error()
    }
    return (await c.match(url.pathname,{ignoreVary:true}))||fetch(e.request)
  }));

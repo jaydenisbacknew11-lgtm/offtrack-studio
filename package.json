@@ -1,6 +1,6 @@
 {
   "name": "offtrack-studio",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
