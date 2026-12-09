@@ -118,7 +118,7 @@ Open the HTTPS app in Chrome and tap **Install app**. If Chrome doesn't display 
 
 ### Copyable PowerShell install command
 
-The Studio home page has an **Install on Windows** section. Set `WINDOWS_INSTALLER_PATH` on the production Node server to the absolute path of the packaged ZIP. The server publishes its SHA-256 and streams the ZIP from a fixed download endpoint. Set `WINDOWS_INSTALLER_PUBLIC=true` only when PowerShell can reach that endpoint directly without a browser session. In an authenticated workspace preview, the page offers a ZIP download followed by a command that reads it from Downloads, verifies its SHA-256, extracts it, and runs the installer. The installer adds a Start-menu shortcut and opens Offtrack Studio.
+The Studio and the install guide both link to the latest stable GitHub installer. PowerShell downloads the release asset, checks its SHA-256 digest, and checks the installed version before reporting success. Close any open Offtrack window after setup, then reopen it from Start. Check the running version in **Settings → About**.
 
 ## Track identification on Windows
 

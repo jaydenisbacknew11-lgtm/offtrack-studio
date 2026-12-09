@@ -24,6 +24,10 @@ FunctionEnd
  nsExec::ExecToStack `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "Get-Process node -ErrorAction SilentlyContinue | Where-Object { $$_.Path -eq (Join-Path $$env:LOCALAPPDATA 'Offtrack Studio\node.exe') } | Stop-Process -Force -ErrorAction Stop; exit 0"`
  Pop $0
  Pop $1
+ StrCmp $0 "0" stopped
+ SetErrorLevel 3
+ Abort "Offtrack could not stop its local process. Close Offtrack and run setup again."
+ stopped:
 !macroend
 Section
  SetShellVarContext current
@@ -41,7 +45,12 @@ Section
  ready:
  !insertmacro StopServer
  SetOutPath "$INSTDIR"
+ ClearErrors
  File /r "payload\*"
+ IfErrors 0 extracted
+ SetErrorLevel 4
+ Abort "Offtrack could not replace its installed files."
+ extracted:
  WriteUninstaller "$INSTDIR\Uninstall.exe"
  CreateShortcut "$DESKTOP\Offtrack.lnk" "$INSTDIR\Offtrack.exe" "" "$INSTDIR\public\offtrack.ico"
  CreateDirectory "$SMPROGRAMS\Offtrack"

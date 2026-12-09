@@ -5,7 +5,6 @@ import {fileURLToPath} from 'node:url'
 import sirv from 'sirv'
 import {identifyAudio} from './fingerprint.mjs'
 import {api} from './api.mjs'
-import {windowsDownload} from './windows-download.mjs'
 
 const directory = fileURLToPath(new URL('../dist/', import.meta.url))
 const sharedHeaders = readFileSync(new URL('../public/_headers', import.meta.url), 'utf8')
@@ -21,7 +20,6 @@ const server = createServer(async (req, res) => {
   for (const [name, value] of sharedHeaders) res.setHeader(name, value)
   const url = new URL('http://localhost' + req.url)
   if (url.pathname === '/api/fingerprint') return identifyAudio(req,res,process.env)
-  if (await windowsDownload(url.pathname, req, res)) return
   if (url.pathname.startsWith('/api/')) {
     try {
       const forwarded = String(req.headers['x-forwarded-for'] || '').split(',').at(-1)?.trim()

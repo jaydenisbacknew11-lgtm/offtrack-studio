@@ -1,5 +1,6 @@
 """Package the built app, a verified Windows Node binary, and the Edge launcher."""
 import hashlib
+import json
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -22,6 +23,8 @@ def package(runtime: Path, license_file: Path, output: Path) -> None:
         for file in (ROOT / "desktop/windows").iterdir():
             archive.write(file, file.name)
         archive.write(ROOT / "public/_headers", "public/_headers")
+        version = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
+        archive.writestr("VERSION.txt", version + "\n")
         archive.write(runtime, "node.exe")
         archive.write(license_file, "NODE-LICENSE.txt")
         allowed = ("SUPABASE_URL=", "SUPABASE_PUBLISHABLE_KEY=")

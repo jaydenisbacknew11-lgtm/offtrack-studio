@@ -34,15 +34,36 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           & $nsis "/DVERSION=$version" distribution/setup.nsi
           if ($LASTEXITCODE) { exit 1 }
-      - name: Exercise install, repair and uninstall
+      - name: Exercise upgrade with the old process running, repair and uninstall
         shell: pwsh
         run: |
           $dir = "$env:LOCALAPPDATA\Offtrack Studio"
-          foreach ($pass in 1..2) {
-            $process = Start-Process distribution/Offtrack-Setup-x64.exe -ArgumentList /S -PassThru -Wait
-            if ($process.ExitCode -or !(Test-Path "$dir\Offtrack.exe")) { throw 'Setup failed' }
-            if (!(Test-Path ([IO.Path]::Combine([Environment]::GetFolderPath('Programs'),'Offtrack','Offtrack.lnk')))) { throw 'Missing shortcut' }
-            Remove-Item "$dir\Offtrack.exe"
+          $registry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Offtrack'
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $previous = Join-Path $env:RUNNER_TEMP 'Offtrack-previous.exe'
+          Invoke-WebRequest 'https://github.com/jaydenisbacknew11-lgtm/offtrack-studio/releases/download/v1.0.5/Offtrack-Setup-x64.exe' -OutFile $previous
+          $setup = Start-Process $previous -ArgumentList /S -PassThru -Wait
+          if ($setup.ExitCode -or (Get-ItemPropertyValue $registry DisplayVersion) -ne '1.0.5') { throw 'Baseline install failed' }
+          $env:PORT = '51954'
+          $env:BIND_HOST = '127.0.0.1'
+          $oldServer = Start-Process "$dir\node.exe" -ArgumentList 'server/http.mjs' -WorkingDirectory $dir -PassThru
+          try {
+            $health = 'http://127.0.0.1:51954/api/health'
+            for ($attempt=0; $attempt -lt 25; $attempt++) {
+              try { if ((Invoke-RestMethod $health -TimeoutSec 1).status -eq 'ok') { break } } catch { Start-Sleep -Milliseconds 200 }
+            }
+            if ((Invoke-RestMethod $health -TimeoutSec 1).status -ne 'ok') { throw 'Baseline server failed to start' }
+            foreach ($pass in 1..2) {
+              $setup = Start-Process distribution/Offtrack-Setup-x64.exe -ArgumentList /S -PassThru -Wait
+              if ($setup.ExitCode -or !(Test-Path "$dir\Offtrack.exe")) { throw 'Setup failed' }
+              if ((Get-Content "$dir\VERSION.txt" -Raw).Trim() -ne $version -or (Get-ItemPropertyValue $registry DisplayVersion) -ne $version) { throw 'Installed version mismatch' }
+              if ((Get-FileHash "$dir\dist\index.html").Hash -ne (Get-FileHash dist/index.html).Hash) { throw 'Studio page was not updated' }
+              if (!(Test-Path ([IO.Path]::Combine([Environment]::GetFolderPath('Programs'),'Offtrack','Offtrack.lnk')))) { throw 'Missing shortcut' }
+              Remove-Item "$dir\Offtrack.exe"
+            }
+            if (!$oldServer.WaitForExit(5000)) { throw 'The previous server survived the upgrade' }
+          } finally {
+            if (!$oldServer.HasExited) { Stop-Process -Id $oldServer.Id -Force }
           }
           $process = Start-Process "$dir\Uninstall.exe" -ArgumentList '/S',("_?=" + $dir) -Wait -PassThru
           if ($process.ExitCode -or (Test-Path "$dir\node.exe")) { throw 'Uninstall failed' }
