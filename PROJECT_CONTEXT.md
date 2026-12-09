@@ -26,3 +26,5 @@ Offtrack Studio is the working title for 514 Software's account-free Spotify Loc
 - Catalog matches are textual. Multiple exact title/artist results need release selection. A browser cannot establish that two recordings are acoustically identical, and automatic matching does not fill unknown fields.
 - A Cloudflare deployment requires an authorized account, production contact information for MusicBrainz and any desired provider credentials. No credentials are present in the repository. The authenticated Codex preview is for workspace review.
 - IndexedDB is local and may be evicted by the browser. Import and processing limits and supported formats are in the README.
+
+The current interface uses charcoal, lime controls and frosted surfaces. The Studio dashboard pairs import tools with recent tracks. Its chrome ring is original artwork rendered by scripts/render-glass.py.
