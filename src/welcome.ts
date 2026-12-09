@@ -9,12 +9,26 @@ const status = document.querySelector('.copy-status')
 const releaseLabel = document.querySelector('.release-label')
 
 if (copyButton && command && status && navigator.clipboard?.writeText) {
+  let resetTimer: number | undefined
   copyButton.hidden = false
   copyButton.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(command)
-      status.textContent = 'Copied'
+      window.clearTimeout(resetTimer)
+      copyButton.dataset.copied = 'true'
+      copyButton.setAttribute('aria-label', 'Copied')
+      status.dataset.result = 'success'
+      status.textContent = 'PowerShell command copied.'
+      resetTimer = window.setTimeout(() => {
+        delete copyButton.dataset.copied
+        copyButton.setAttribute('aria-label', 'Copy')
+        status.textContent = ''
+      }, 2400)
     } catch {
+      window.clearTimeout(resetTimer)
+      delete copyButton.dataset.copied
+      copyButton.setAttribute('aria-label', 'Copy')
+      delete status.dataset.result
       status.textContent = 'Select the command and copy it manually.'
     }
   })
