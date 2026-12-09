@@ -28,3 +28,7 @@ Offtrack Studio is the working title for 514 Software's account-free Spotify Loc
 - IndexedDB is local and may be evicted by the browser. Import and processing limits and supported formats are in the README.
 
 The current interface uses violet optical glass, translucent layered controls and a floating glass navigation dock. The Studio dashboard pairs import tools with recent tracks. Its layered prism and sphere are original artwork rendered by scripts/render-prism.py.
+
+## Accounts and Render
+
+Settings uses Supabase Auth for email sign-up, sign-in, recovery and sign-out. The Node entry point and Render Blueprint run the original provider API with the production PWA. Runtime client configuration exposes only the publishable Supabase key. Media remains local. The connected Supabase project is Offtrack Studio under 514software. Hosted email callbacks need the intended public origin and production email delivery configuration.

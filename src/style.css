@@ -274,3 +274,12 @@ button:active:not(:disabled){transform:scale(.975)}
 @supports not (backdrop-filter:blur(1px)){.panel,.sidebar,.mobile-nav,.toast,.confirm-dialog{background:var(--panel)}}
 @media(pointer:coarse){.row-icon,.icon-button,.tabs button,.subtle,.primary{min-height:44px}.row-icon,.icon-button{min-width:40px}}
 @media(prefers-reduced-motion:reduce){.page{transform:none!important}.sidebar,.body{transition:none}}
+
+.account-panel {margin-top:16px}
+.account-form {display:grid;gap:12px}
+.account-form label {display:grid;gap:5px;max-width:460px}
+.account-form input {
+  width:100%;min-height:44px;padding:9px 12px;border:1px solid var(--line);
+  border-radius:10px;background:var(--base);color:var(--text)
+}
+.account-session {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;overflow-wrap:anywhere}

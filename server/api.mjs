@@ -173,6 +173,15 @@ async function artwork(raw,f) {
 export async function api(request,env={},f=fetch) {
   const url=new URL(request.url)
   if (request.method!=='GET') return json({error:'Method not allowed.'},405)
+  const path = new URL(request.url).pathname
+  if (path === '/api/health') return json({status:'ok'})
+  if (path === '/api/config') {
+    const url = env.SUPABASE_URL?.trim() || ''
+    const key = env.SUPABASE_PUBLISHABLE_KEY?.trim() || ''
+    const auth = /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url) && /^sb_publishable_[\w-]+$/.test(key)
+      ? {url, key} : null
+    return json({auth})
+  }
   const key=request.headers.get('CF-Connecting-IP')||'local'
   if (env.API_LIMIT && !(await env.API_LIMIT.limit({key})).success) return json({error:'Too many requests. Try again in a minute.'},429)
   const now=Date.now(), bucket=buckets.get(key)

@@ -58,3 +58,11 @@ test('SoundCloud exposes only creator-enabled CDN downloads',async()=>{
   assert.equal((await inspect('enabled')).download,'https://downloads.sndcdn.com/test.wav')
   assert.equal((await inspect('disabled')).download,undefined)
 })
+
+test('runtime auth configuration exposes only the explicitly publishable key', async()=>{
+  const request=new Request('http://localhost/api/config')
+  const url='https://example.supabase.co'
+  const key='sb_publishable_example'
+  assert.deepEqual(await (await api(request,{SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:key})).json(),{auth:{url,key}})
+  assert.deepEqual(await (await api(request,{SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:'sb_secret_example'})).json(),{auth:null})
+})

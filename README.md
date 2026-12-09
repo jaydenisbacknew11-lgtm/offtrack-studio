@@ -80,3 +80,13 @@ Official services and endpoint terms apply to metadata and artwork. Review right
 - [Apple iTunes Search API](https://performance-partners.apple.com/search-api)
 - [Cover Art Archive](https://coverartarchive.org/)
 - [SoundCloud API](https://developers.soundcloud.com/docs/api/guide)
+
+## Supabase accounts and Render
+
+Accounts live in **Settings → Account**. The existing library continues to use on-device storage, including while signed out.
+
+Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in the server environment. For local production testing, copy `.env.example` to `.env`, then run `npm run build` and `npm start`. The Node server serves both the built app and the metadata API. It defaults to port 3000 and honors Render's `PORT`.
+
+For hosted sign-up confirmation and password reset, set the canonical website under **Supabase → Authentication → URL Configuration → Site URL**. Add each exact callback to Redirect URLs, including the deployed origin followed by `/?account=1`. Use the same setting for the authenticated cloud preview if accounts need email callbacks there. Configure production SMTP for delivery to regular users. Supabase's built-in mail service is for testing and restricts recipients.
+
+Connect the Git repository in **Render → New → Blueprint** and choose `render.yaml`. Enter the two Supabase settings and the MusicBrainz contact user agent when prompted. The manifest requests a free web service. Render serves the health check at `/api/health`. Optional YouTube metadata and SoundCloud app credentials can be added as server environment variables. The account API uses only a Supabase publishable key, and the application never needs a Supabase service-role key.
