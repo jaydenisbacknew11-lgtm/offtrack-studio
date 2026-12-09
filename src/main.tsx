@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {motion} from 'motion/react'
+import {motion,MotionConfig} from 'motion/react'
 import {Activity, ArrowDownToLine, ArrowLeft, ArrowRight, AudioLines, BadgeCheck, BookOpen, Check, ChevronRight, CircleHelp, Clipboard, Disc3, Download, FileAudio, FolderOpen, Heart, History, Image as ImageIcon, LayoutGrid, Library, Link2, LoaderCircle, Moon, Music2, Pause, Play, Plus, Search, Settings2, Share2, ShieldCheck, SlidersHorizontal, Sparkles, Sun, UploadCloud, X} from 'lucide-react'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/space-grotesk'
@@ -25,7 +25,18 @@ function Cover({track,large=false}:{track:Track;large?:boolean}){
 }
 function Mark(){return <span className="mark"><AudioLines size={23}/></span>}
 const variant=(value:string)=>value.match(/\b(remix|mash[ -]?up|sped[ -]?up|slowed|edit|bootleg|nightcore)\b/i)?.[0]||''
+function SelectionLens({group}:{group:string}){
+  return <motion.span aria-hidden="true" className="selection-lens" layoutId={group} transition={{type:'spring',stiffness:440,damping:39}}/>
+}
+function ConfirmDialog({title,accept,cancel,onAccept,onCancel}:{title:string;accept:string;cancel:string;onAccept:()=>void;onCancel:()=>void}){
+  const dialog=useRef<HTMLDialogElement>(null)
+  useEffect(()=>{const element=dialog.current;element?.showModal();return()=>element?.close()},[])
+  return <dialog ref={dialog} aria-labelledby="confirm-title" className="confirm-dialog" onCancel={onCancel}>
+    <h2 id="confirm-title">{title}</h2><div className="action-row"><button autoFocus className="subtle" onClick={onCancel}>{cancel}</button><button className="primary" onClick={onAccept}>{accept}</button></div>
+  </dialog>
+}
 function App(){
+  const [compactNav,setCompactNav]=useState(false)
   const [page,setPage]=useState<Page>('Studio'), [tracks,setTracks]=useState<Track[]>([]), [active,setActive]=useState<Track|null>(null)
   const [link,setLink]=useState(''), [busy,setBusy]=useState(''), [toast,setToast]=useState(''), [progress,setProgress]=useState(0)
   const [matches,setMatches]=useState<Match[]>([]), [q,setQ]=useState(''), [filter,setFilter]=useState('All'), [selected,setSelected]=useState<string[]>([])
@@ -193,19 +204,19 @@ function App(){
   const listed=sorted.filter(x=>(page==='Favorites'?x.favorite:page==='Export history'?x.exported.length:true)&&[x.profile.title,x.profile.artist,x.profile.album,x.profile.genre].some(v=>v.toLowerCase().includes(q.toLowerCase()))&&(filter==='Drafts'?(!x.audio&&x.demo===undefined)||!x.exported.length:filter==='Exported'?x.exported.length:true))
   const [clock,setClock]=useState(0)
   const shellT=t(page,translations[page])
-  return <div className="app">
+  return <div className={compactNav?'app compact-nav':'app'}>
     <audio ref={player} onPlay={()=>setPlaying(player.current?.dataset.track||null)} onPause={()=>setPlaying(null)} onEnded={()=>setPlaying(null)} onTimeUpdate={()=>setClock(player.current?.currentTime||0)} onLoadedMetadata={()=>{const a=player.current;const track=tracks.find(x=>x.id===a?.dataset.track);if(track&&!track.duration&&a&&Number.isFinite(a.duration))void save({...track,duration:a.duration}).catch(report)}}/>
     <input ref={fileInput} type="file" className="sr-only" tabIndex={-1} multiple accept=".mp3,.wav,.flac,.m4a,audio/mpeg,audio/wav,audio/flac,audio/mp4" onChange={e=>{const files=Array.from(e.target.files||[]);e.target.value='';importFiles(files,attach.current)}}/>
     <aside className="sidebar">
       <button className="brand" onClick={()=>navigate('Studio')}><Mark/><span><strong>Offtrack<span className="brand-dot">.</span></strong><small>STUDIO</small></span></button>
-      <div className="nav-set"><p>{t('WORKSPACE','ESPACE DE TRAVAIL')}</p>{nav.slice(0,4).map(([name,Icon])=><button key={name} className={page===name?'nav-active':''} aria-current={page===name?'page':undefined} onClick={()=>navigate(name)}><Icon size={18}/>{t(name,translations[name])}</button>)}</div>
-      <div className="nav-set secondary"><p>{t('PREFERENCES','PRÉFÉRENCES')}</p>{nav.slice(4).map(([name,Icon])=><button key={name} className={page===name?'nav-active':''} aria-current={page===name?'page':undefined} onClick={()=>navigate(name)}><Icon size={18}/>{t(name,translations[name])}</button>)}</div>
+      <div className="nav-set"><p>{t('WORKSPACE','ESPACE DE TRAVAIL')}</p>{nav.slice(0,4).map(([name,Icon])=><button key={name} className={page===name?'nav-active':''} aria-current={page===name?'page':undefined} aria-label={t(name,translations[name])} onClick={()=>navigate(name)}>{page===name&&<SelectionLens group="sidebar"/>}<Icon size={18}/><span className="nav-label">{t(name,translations[name])}</span></button>)}</div>
+      <div className="nav-set secondary"><p>{t('PREFERENCES','PRÉFÉRENCES')}</p>{nav.slice(4).map(([name,Icon])=><button key={name} className={page===name?'nav-active':''} aria-current={page===name?'page':undefined} aria-label={t(name,translations[name])} onClick={()=>navigate(name)}>{page===name&&<SelectionLens group="sidebar"/>}<Icon size={18}/><span className="nav-label">{t(name,translations[name])}</span></button>)}</div>
       <div className="sidebar-foot"><div className="local-status"><span/><div><strong>{t('Local workspace','Espace local')}</strong><small>{t('Stored on this device','Sur cet appareil')}</small></div><ShieldCheck size={16}/></div><p>514 SOFTWARE <span>PROJECT 003</span></p></div>
     </aside>
     <div className="body">
-      <header className="header"><div className="breadcrumb"><Disc3 size={17}/><span>Offtrack Studio</span><ChevronRight size={14}/><strong>{shellT}</strong></div><button className="mobile-brand" onClick={()=>navigate('Studio')}><Mark/> Offtrack.</button><div className="header-tools"><span className="private"><span/>{t('On-device processing','Traitement local')}</span><button className="icon-button" aria-label={t('Toggle theme','Changer le thème')} title={t('Toggle theme','Changer le thème')} onClick={()=>setTheme(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun size={17}/>:<Moon size={17}/>}</button><button className="icon-button language" aria-label={t('Switch to French','Passer en anglais')} onClick={()=>setLang(lang==='en'?'fr':'en')}>{lang.toUpperCase()}</button></div></header>
+      <header className="header"><div className="breadcrumb"><button className="icon-button" aria-expanded={!compactNav} aria-label={t('Toggle sidebar','Basculer la barre latérale')} onClick={()=>setCompactNav(!compactNav)}><LayoutGrid size={16}/></button><span>Offtrack Studio</span><ChevronRight size={14}/><strong>{shellT}</strong></div><button className="mobile-brand" onClick={()=>navigate('Studio')}><Mark/> Offtrack.</button><div className="header-tools"><span className="private"><span/>{t('On-device processing','Traitement local')}</span><button className="icon-button" aria-label={t('Toggle theme','Changer le thème')} title={t('Toggle theme','Changer le thème')} onClick={()=>setTheme(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun size={17}/>:<Moon size={17}/>}</button><button className="icon-button language" aria-label={t('Switch to French','Passer en anglais')} onClick={()=>setLang(lang==='en'?'fr':'en')}>{lang.toUpperCase()}</button></div></header>
       <main>
-        <motion.div key={active?.id||page} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} transition={{duration:.23}} className="page">
+        <motion.div key={active?.id||page} initial={{opacity:0,y:7,scale:.996}} animate={{opacity:1,y:0,scale:1}} transition={{duration:.23}} className="page">
         {active?<Editor key={active.id} track={active} t={t} busy={busy} save={save} run={run} say={say} attach={()=>filePicker(active)} back={()=>navigate('Studio')} matches={matches} search={draft=>void run(t('Searching catalogs','Recherche'),()=>lookup(draft))} onPlay={()=>void play(active)} playing={playing===active.id} clock={player.current?.dataset.track===active.id?clock:0} onSeek={value=>{if(player.current?.dataset.track===active.id){player.current.currentTime=value;setClock(value)}else{seek.current=value;void play(active)}}} onExport={singleExport} prepared={prepared?.id===active.id?prepared.file:null} onGuide={()=>navigate('Spotify guide')} onDelete={()=>void run(t('Removing track','Suppression'),async()=>{await removeTrack(active.id);setTracks(prev=>prev.filter(x=>x.id!==active.id));navigate('Library')})}/>
           :page==='Studio'?<>
           <section className="hero">
@@ -235,7 +246,7 @@ function App(){
         <footer className="footer"><span>© {new Date().getFullYear()} 514 Software</span><span>OFFTRACK STUDIO <i/> PROJECT 003</span></footer>
       </main>
     </div>
-    <div className="mobile-nav" aria-label={t('Navigation','Navigation')}>{[nav[0],nav[1],nav[2],nav[5]].map(([name,Icon])=><button key={name} className={page===name?'selected':''} aria-current={page===name?'page':undefined} onClick={()=>navigate(name)}><Icon size={20}/>{t(name,translations[name])}</button>)}</div>
+    <div className="mobile-nav" aria-label={t('Navigation','Navigation')}>{[nav[0],nav[1],nav[2],nav[5]].map(([name,Icon])=><button key={name} className={page===name?'selected':''} aria-current={page===name?'page':undefined} aria-label={t(name,translations[name])} onClick={()=>navigate(name)}>{page===name&&<SelectionLens group="dock"/>}<Icon size={20}/><span className="nav-label">{t(name,translations[name])}</span></button>)}</div>
     {(busy||toast)&&<div className={'toast '+(busy?'working':'')} role="status">{busy?<><LoaderCircle className="spinner" size={19}/><span>{busy}… {progress?Math.round(progress*100)+'%':''}</span><progress max={1} value={progress||undefined}/></>:<><span>{toast}</span><button aria-label={t('Dismiss','Fermer')} onClick={()=>setToast('')}><X size={17}/></button></>}</div>}
   </div>
 }
@@ -250,7 +261,7 @@ function Editor({track,t,busy,save,run,say,attach,back,matches,search,onPlay,pla
   const [tab,setTab]=useState<'profile'|'art'|'audio'>('profile')
   const [draft,setDraft]=useState(track), [wave,setWave]=useState<number[]>([]), [waveMessage,setWaveMessage]=useState('')
   const [crop,setCrop]=useState<Blob>(),[zoom,setZoom]=useState(1),[x,setX]=useState(50),[y,setY]=useState(50)
-  const [artURL,setArtURL]=useState(''),[showDelete,setShowDelete]=useState(false)
+  const [artURL,setArtURL]=useState(''),[confirmation,setConfirmation]=useState<'delete'|'exit'|null>(null)
   const unsaved=useRef(false)
   const cropURL=useObjectURL(crop)
   const coverInput=useRef<HTMLInputElement>(null)
@@ -289,7 +300,7 @@ function Editor({track,t,busy,save,run,say,attach,back,matches,search,onPlay,pla
   const ext=draft.cover?.type==='image/png'?'png':draft.cover?.type==='image/webp'?'webp':'jpg'
   const duration=draft.duration||0
   const seekPercent=duration?clock/duration:0
-  const confirmExit=()=>{if(!unsaved.current||window.confirm(t('Discard unsaved edits?','Abandonner les modifications non enregistrées ?')))back()}
+  const confirmExit=()=>{if(unsaved.current)setConfirmation('exit');else back()}
   const docs=t('Spotify guide','Guide Spotify')
   return <>
     <button className="subtle back" onClick={confirmExit}><ArrowLeft size={17}/>{t('Back to Studio','Retour au Studio')}</button>
@@ -334,11 +345,12 @@ function Editor({track,t,busy,save,run,say,attach,back,matches,search,onPlay,pla
         {matches.slice(0,10).map((m,i)=><article className="match" key={i}><strong>{m.title} · {m.artist}</strong><small>{m.album||''} · {m.url&&/^https:\/\//.test(m.url)?<a href={m.url} target="_blank" rel="noreferrer">{m.source}</a>:m.source} · {t(m.confidence,({High:'Élevée',Medium:'Moyenne',Low:'Faible'})[m.confidence])}</small><div className="action-row"><button className="subtle" disabled={!!busy||!canApply(m)} onClick={()=>apply(m)}>{t('Apply tags','Utiliser les tags')}</button>{m.cover&&<button className="subtle" disabled={!!busy} onClick={()=>useCover(m.cover!)}>{t('Preview cover','Voir la pochette')}</button>}</div></article>)}
       </section>
       {draft.source&&<section className="panel"><h2>{t('Source','Source')} · {draft.source.provider}</h2><p>{draft.source.creator||''}</p>{draft.source.thumbnail&&/^https:\/\//.test(draft.source.thumbnail)&&<img className="source-thumb" src={draft.source.thumbnail} referrerPolicy="no-referrer" alt={t('Source thumbnail','Vignette de la source')}/>}<p>{draft.source.description}</p>{!draft.source.direct&&draft.source.url&&/^https:\/\//.test(draft.source.url)&&<a className="subtle inline" href={draft.source.url} target="_blank" rel="noreferrer">{t('Open source','Ouvrir la source')} <ArrowRight size={14}/></a>}</section>}
-      <section className="panel"><button className="subtle" onClick={onGuide}><BookOpen size={16}/>{docs}</button>{showDelete?<div className="action-row"><button className="subtle danger" onClick={onDelete}>{t('Confirm delete','Confirmer')}</button><button className="subtle" onClick={()=>setShowDelete(false)}>{t('Cancel','Annuler')}</button></div>:<button className="subtle danger" onClick={()=>setShowDelete(true)}>{t('Delete track','Supprimer la piste')}</button>}</section>
+      <section className="panel"><button className="subtle" onClick={onGuide}><BookOpen size={16}/>{docs}</button><button className="subtle danger" onClick={()=>setConfirmation('delete')}>{t('Delete track','Supprimer la piste')}</button>
+      {confirmation&&<ConfirmDialog title={confirmation==='delete'?t('Delete this track?','Supprimer cette piste ?'):t('Discard unsaved edits?','Abandonner les modifications ?')} accept={confirmation==='delete'?t('Confirm delete','Confirmer'):t('Discard edits','Abandonner')} cancel={t('Cancel','Annuler')} onAccept={confirmation==='delete'?onDelete:back} onCancel={()=>setConfirmation(null)}/>}</section>
     </div>
     </div>
   </>
 }
 
-createRoot(document.getElementById('root')!).render(<App/>)
+createRoot(document.getElementById('root')!).render(<MotionConfig reducedMotion="user"><App/></MotionConfig>)
 if(import.meta.env.PROD && 'serviceWorker' in navigator) window.addEventListener('load',()=>void navigator.serviceWorker.register('/sw.js').catch(()=>{}))
