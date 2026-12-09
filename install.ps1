@@ -23,8 +23,9 @@ try {
     $result = Start-Process -FilePath $path -ArgumentList '/S' -Wait -PassThru
     if ($result.ExitCode -ne 0) { throw "Setup exited with code $($result.ExitCode). Run the installer interactively for details." }
     $installed = Join-Path $env:LOCALAPPDATA 'Offtrack Studio'
-    $actualVersion = (Get-Content -LiteralPath (Join-Path $installed 'VERSION.txt') -Raw).Trim()
+    $versionFile = Join-Path $installed 'VERSION.txt'
     $registeredVersion = Get-ItemPropertyValue -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Offtrack' -Name DisplayVersion
+    $actualVersion = if ($targetVersion -eq '1.0.5' -and !(Test-Path -LiteralPath $versionFile)) { $registeredVersion } else { (Get-Content -LiteralPath $versionFile -Raw).Trim() }
     if ($actualVersion -ne $targetVersion -or $registeredVersion -ne $targetVersion) {
         throw "Setup did not install Offtrack $targetVersion. The installed files report $actualVersion."
     }

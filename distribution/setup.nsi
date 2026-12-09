@@ -21,7 +21,9 @@ Function .onInit
  ${EndIf}
 FunctionEnd
 !macro StopServer
- nsExec::ExecToStack `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "Get-Process node -ErrorAction SilentlyContinue | Where-Object { $$_.Path -eq (Join-Path $$env:LOCALAPPDATA 'Offtrack Studio\node.exe') } | Stop-Process -Force -ErrorAction Stop; exit 0"`
+ ${DisableX64FSRedirection}
+ nsExec::ExecToStack `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "try { $$target = Join-Path $$env:LOCALAPPDATA 'Offtrack Studio\node.exe'; Get-Process node -ErrorAction SilentlyContinue | Where-Object { $$_.Path -eq $$target } | ForEach-Object { Stop-Process -Id $$_.Id -Force -ErrorAction Stop; if (!$$_.WaitForExit(5000)) { throw 'Offtrack process still running' } }; exit 0 } catch { exit 1 }"`
+ ${EnableX64FSRedirection}
  Pop $0
  Pop $1
  StrCmp $0 "0" stopped
