@@ -62,6 +62,10 @@
 .wrap{width:min(1200px,calc(100% - 80px))}
 .site-header{background:#0b100ef0}
 .header-inner{min-height:70px}
+.header-brand,.publisher-mark{display:flex;align-items:center;gap:10px}
+.header-brand{gap:16px}
+.publisher-mark{border-left:1px solid var(--border);padding-left:16px;color:var(--green);font:700 14px "Space Grotesk Variable",sans-serif;letter-spacing:-.04em;white-space:nowrap}
+.publisher-mark svg{flex:none}
 .github-link{border:1px solid var(--border);padding:9px 12px;border-radius:9px;color:#e2ebe1}
 .site-hero {
   grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);
@@ -126,4 +130,15 @@
   .header-inner{gap:10px}
   .site-header nav{gap:8px;font-size:13px}
   .github-link{padding-inline:6px}
+}
+
+@media(max-width:540px){
+  .header-brand{gap:8px}
+  .publisher-mark{padding-left:8px}
+  .publisher-mark span{display:none}
+}
+@media(max-width:380px){
+  .header-brand .wordmark{gap:5px;font-size:19px}
+  .header-brand .wordmark img{width:27px;height:27px}
+  .publisher-mark svg{width:18px;height:18px}
 }
