@@ -1,0 +1,58 @@
+name: Windows release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Package the release
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") { throw 'Tag and package version differ' }
+          Invoke-WebRequest https://nodejs.org/dist/v24.22.3/LICENSE -OutFile node-license.txt
+          python scripts/package-windows.py (Get-Command node).Source node-license.txt Offtrack-Studio-Windows-x64.zip
+          if ($LASTEXITCODE) { exit 1 }
+          python scripts/prepare-setup.py Offtrack-Studio-Windows-x64.zip
+          if ($LASTEXITCODE) { exit 1 }
+          $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (!(Test-Path $nsis)) { choco install nsis -y --no-progress }
+          & $nsis distribution/launcher.nsi
+          if ($LASTEXITCODE) { exit 1 }
+          & $nsis "/DVERSION=$version" distribution/setup.nsi
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Exercise install, repair and uninstall
+        shell: pwsh
+        run: |
+          $dir = "$env:LOCALAPPDATA\Offtrack Studio"
+          foreach ($pass in 1..2) {
+            $process = Start-Process distribution/Offtrack-Setup-x64.exe -ArgumentList /S -PassThru -Wait
+            if ($process.ExitCode -or !(Test-Path "$dir\Offtrack.exe")) { throw 'Setup failed' }
+            if (!(Test-Path ([IO.Path]::Combine([Environment]::GetFolderPath('Programs'),'Offtrack','Offtrack.lnk')))) { throw 'Missing shortcut' }
+            Remove-Item "$dir\Offtrack.exe"
+          }
+          $process = Start-Process "$dir\Uninstall.exe" -ArgumentList '/S',("_?=" + $dir) -Wait -PassThru
+          if ($process.ExitCode -or (Test-Path "$dir\node.exe")) { throw 'Uninstall failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Offtrack-Windows
+          path: distribution/Offtrack-Setup-x64.exe
+      - name: Publish tested installer
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$env:GITHUB_REF_NAME" distribution/Offtrack-Setup-x64.exe Offtrack-Studio-Windows-x64.zip --verify-tag --generate-notes
