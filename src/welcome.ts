@@ -5,7 +5,7 @@ import './welcome.css'
 
 const copyButton = document.querySelector<HTMLButtonElement>('.shell-head button')
 const command = document.querySelector('.shell code')?.textContent
-const status = document.querySelector('.copy-status')
+const status = document.querySelector<HTMLElement>('.copy-status')
 const releaseLabel = document.querySelector('.release-label')
 
 if (copyButton && command && status && navigator.clipboard?.writeText) {
