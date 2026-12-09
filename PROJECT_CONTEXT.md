@@ -1,4 +1,4 @@
-# Offtrack Studio · Project 003
+# Offtrack Studio
 
 ## Product and identity
 
@@ -6,7 +6,7 @@ Offtrack Studio is the working title for 514 Software's account-free Spotify Loc
 
 ## Architecture
 
-- `src/main.tsx` renders Studio, the track editor, Library, Favorites, export history, preferences, and platform instructions. The library auto-seeds three original synthetic demo tracks on first load.
+- `src/main.tsx` renders Studio, the track editor, Library, Favorites, export history, preferences, and platform instructions. The library starts empty. Previously seeded sample entries are hidden unless they contain imported audio.
 - `src/model.ts` defines the profile, source, audio edits and export history. IndexedDB holds track records and Blobs. SHA-256 hashes detect duplicate source files. The sample tracks synthesize their WAV data on demand instead of shipping audio assets.
 - `src/audio.ts` dynamically loads music-metadata and uses Web Audio for decoding. `src/audio.worker.ts` applies trim, fades and normalization and runs LAME/ID3 encoding off the UI thread. Unedited original MP3s go through the tagging path without transcoding.
 - `src/art.ts` generates original 1200 px covers using Canvas. Imported artwork uses zoom and XY crop controls. The artwork proxy accepts selected catalog hosts and follows vetted Cover Art Archive redirects.
@@ -31,6 +31,6 @@ The current interface uses charcoal and lime optical glass, translucent layered 
 
 ## Accounts and Render
 
-Settings uses Supabase Auth for email sign-up, sign-in, recovery and sign-out. The Node entry point and Render Blueprint run the original provider API with the production PWA. Runtime client configuration exposes only the publishable Supabase key. Media remains local. The connected Supabase project is Offtrack Studio under 514software. Hosted email callbacks need the intended public origin and production email delivery configuration.
+The dedicated login screen uses Supabase Auth for email sign-up, sign-in, recovery and sign-out. The Node entry point and Render Blueprint run the original provider API with the production PWA. Runtime client configuration exposes only the publishable Supabase key. Media remains local. The connected Supabase project is Offtrack Studio under 514software. Hosted email callbacks need the intended public origin and production email delivery configuration.
 
 The 514Software credit reproduces the boxed 514 and wordmark from the supplied reference in the theme colors. File format and confidence chips use distinct accents.

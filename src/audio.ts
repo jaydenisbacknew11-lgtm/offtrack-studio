@@ -1,8 +1,8 @@
 import {cropArt} from './art'
-import {demoAudio,type Track} from './model'
+import type {Track} from './model'
 export const maxBytes=40_000_000
 const decodeSeconds=300
-export function audioBlob(t:Track){return t.audio??(t.demo===undefined?undefined:demoAudio(t.demo))}
+export function audioBlob(t:Track){return t.audio}
 export async function inspectAudio(blob:Blob,name:string) {
   if(blob.size>maxBytes || !blob.size) throw Error('Choose an audio file under 40 MB.')
   const {parseBlob}=await import('music-metadata')

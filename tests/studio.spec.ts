@@ -1,6 +1,16 @@
-import {expect,test} from '@playwright/test'
+import {expect,test,type Page} from '@playwright/test'
 import {readFile} from 'node:fs/promises'
 import {parseBuffer} from 'music-metadata'
+import {fixtureAudio} from './fixture-audio'
+
+async function importFixtures(page:Page, names:string[]){
+  const files = await Promise.all(names.map(async (name,index)=>({
+    name: name+'.wav', mimeType:'audio/wav', buffer: Buffer.from(await fixtureAudio(index).arrayBuffer())
+  })))
+  await page.locator('input[type=file]').first().setInputFiles(files)
+  await expect(page.getByLabel('Song title')).toHaveValue(names.at(-1)!)
+}
+
 
 test('import, edit, create artwork, export and reopen tagged audio',async({page},info)=>{
   const errors:string[]=[]
@@ -9,7 +19,9 @@ test('import, edit, create artwork, export and reopen tagged audio',async({page}
   await expect(page.getByRole('heading',{name:/Outside the catalog/})).toBeVisible()
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(info.project.name==='desktop'?1440:412)
   await page.screenshot({path:'/tmp/offtrack-'+info.project.name+'.png'})
-  await page.getByRole('button',{name:/^Midnight Frequency/}).click()
+  await expect(page.locator('.track-row')).toHaveCount(0)
+  await importFixtures(page,['Midnight Frequency'])
+  await page.getByLabel('Main artist').fill('Offtrack Sessions')
   await page.getByLabel('Song title').fill('Test Frequency')
   await page.getByLabel('Record label').fill('514 Software')
   await page.getByRole('button',{name:'Save profile'}).click()
@@ -53,6 +65,7 @@ test('import, edit, create artwork, export and reopen tagged audio',async({page}
 })
 test('library batch edits, settings and offline shell',async({page,context})=>{
   await page.goto('/')
+  await importFixtures(page,['Midnight Frequency','Glass Horizon'])
   await page.getByRole('button',{name:'Library',exact:true}).click()
   await page.getByLabel('Select Midnight Frequency').check()
   await page.getByLabel('Select Glass Horizon').check()
@@ -75,8 +88,7 @@ test('library batch edits, settings and offline shell',async({page,context})=>{
 })
 
 test('direct audio import fetches the file without sending its signed URL to the proxy',async({page})=>{
-  const {demoAudio}=await import('../src/model')
-  const original=Buffer.from(await demoAudio(1).arrayBuffer())
+  const original=Buffer.from(await fixtureAudio(1).arrayBuffer())
   const requests:string[]=[]
   page.on('request',r=>requests.push(r.url()))
   await page.route('https://audio.example.org/test.wav?signature=test-signature',route=>route.fulfill({
@@ -89,4 +101,23 @@ test('direct audio import fetches the file without sending its signed URL to the
   await expect(page.getByRole('heading',{name:'test',exact:true})).toBeVisible()
   await expect(page.getByText('WAV · 0:15',{exact:false})).toBeVisible()
   expect(requests.filter(url=>url.includes('signature=test-signature'))).toEqual(['https://audio.example.org/test.wav?signature=test-signature'])
+})
+
+
+test('login has a dedicated screen and a guest return path',async({page},info)=>{
+  await page.route('**/api/config',route=>route.fulfill({json:{auth:{
+    url:'https://offtrack-example.supabase.co',key:'sb_publishable_test'
+  }}}))
+  await page.goto('/')
+  await expect(page.locator(info.project.name==='desktop'?'.desktop-logo':'.mobile-brand')).toBeVisible()
+  await expect(page.locator(info.project.name==='desktop'?'.mobile-brand':'.desktop-logo')).toBeHidden()
+  await page.getByRole('button',{name:'Log in',exact:true}).click()
+  await expect(page.getByRole('heading',{name:'Your studio.'})).toBeVisible()
+  await page.getByRole('button',{name:'Create account',exact:true}).click()
+  await expect(page.getByLabel('Password')).toHaveAttribute('autocomplete','new-password')
+  await page.getByRole('button',{name:'Back to sign in'}).click()
+  await page.getByRole('button',{name:'Forgot password'}).click()
+  await expect(page.getByRole('button',{name:'Send reset link'})).toBeVisible()
+  await page.getByRole('button',{name:'Continue as guest'}).click()
+  await expect(page.getByRole('heading',{name:/Outside the catalog/})).toBeVisible()
 })

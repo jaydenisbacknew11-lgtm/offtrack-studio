@@ -1,6 +1,7 @@
 # Offtrack Studio
 
-**Project 003 by 514 Software**  
+**By 514 Software**
+
 Your music. Outside the catalog.
 
 Offtrack Studio is a free, account-free PWA for preparing audio you own or have permission to download for Spotify Local Files. It runs on iPhone Safari, Android, and desktop browsers with format support provided by each browser.
@@ -71,7 +72,7 @@ npx playwright install chromium
 npm run e2e
 ```
 
-Set `CHROMIUM_PATH` to use an installed Chromium binary. Browser tests cover desktop and a touch viewport and verify ID3 metadata, JPEG attachment, trim duration, duplicate detection, batch edits, ZIP, theme, language and offline reload. They exercise three original synthesized audio loops supplied with the product and verify that a tag-only export preserves the MPEG frames byte for byte. The optional `scripts/render-brand-assets.py` regenerates the original brand imagery with Python, NumPy and Pillow. Provider unit tests use controlled responses, including the creator-enabled SoundCloud download contract. Live provider checks are separate from CI because network availability and results can change.
+Set `CHROMIUM_PATH` to use an installed Chromium binary. Browser tests cover desktop and a touch viewport and verify ID3 metadata, JPEG attachment, trim duration, duplicate detection, batch edits, ZIP, theme, language and offline reload. They exercise original synthesized audio fixtures confined to the test suite and verify that a tag-only export preserves the MPEG frames byte for byte. The optional `scripts/render-brand-assets.py` regenerates the original brand imagery with Python, NumPy and Pillow. Provider unit tests use controlled responses, including the creator-enabled SoundCloud download contract. Live provider checks are separate from CI because network availability and results can change.
 
 Official services and endpoint terms apply to metadata and artwork. Review rights before using catalog artwork in a file you intend to share.
 
@@ -83,7 +84,7 @@ Official services and endpoint terms apply to metadata and artwork. Review right
 
 ## Supabase accounts and Render
 
-Accounts live in **Settings → Account**. The existing library continues to use on-device storage, including while signed out.
+Open **Log in** in the header or **Manage account** in Settings. The existing library continues to use on-device storage, including while signed out.
 
 Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in the server environment. For local production testing, copy `.env.example` to `.env`, then run `npm run build` and `npm start`. The Node server serves both the built app and the metadata API. It defaults to port 3000 and honors Render's `PORT`.
 
