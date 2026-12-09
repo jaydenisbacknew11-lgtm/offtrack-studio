@@ -1,5 +1,5 @@
 import {createRoot} from 'react-dom/client'
-import {ArrowUpRight, Download, Image, SlidersHorizontal, AudioLines} from 'lucide-react'
+import {ArrowUpRight, Download, Image, SlidersHorizontal} from 'lucide-react'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/space-grotesk'
 import './style.css'
@@ -9,7 +9,7 @@ import {WindowsInstall} from './windows-install'
 function Welcome(){
   return <div className="launch-page">
     <header className="launch-header">
-      <a className="launch-brand" href="/welcome.html"><AudioLines size={21}/>Offtrack Studio</a>
+      <a className="launch-brand" href="/welcome.html"><img src="/icon-48.png" width="32" height="32" alt=""/>Offtrack</a>
       <nav aria-label="Website"><a href="#features">Features</a><a href="#install">Quick install</a><a href="/">Open Studio <ArrowUpRight size={15}/></a></nav>
     </header>
     <main>
@@ -27,7 +27,7 @@ function Welcome(){
       <WindowsInstall t={english=>english}/>
       <section className="launch-mobile"><h2>Install on Android</h2><p>Open Studio in Chrome and tap <strong>Install app</strong>.</p></section>
     </main>
-    <footer>Offtrack Studio by 514Software</footer>
+    <footer>Offtrack · Your music. Outside the catalog.</footer>
   </div>
 }
 createRoot(document.querySelector('#welcome')!).render(<Welcome/>)

@@ -1,9 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <defs>
-    <linearGradient id="glass" x2="0" y2="1"><stop stop-color="#090d16"/><stop offset=".45" stop-color="#0b1223"/><stop offset=".78" stop-color="#1047bf"/><stop offset="1" stop-color="#67b7ff"/></linearGradient>
-    <linearGradient id="rim" x2=".78" y2="1"><stop stop-color="#ecf7ff"/><stop offset=".25" stop-color="#2d425e"/><stop offset=".74" stop-color="#1e5cd8"/><stop offset="1" stop-color="#d2efff"/></linearGradient>
-  </defs>
-  <rect x="10" y="10" width="236" height="236" rx="61" fill="url(#glass)" stroke="url(#rim)" stroke-width="4"/>
-  <path d="M77 37h83M38 77v70" fill="none" stroke="#b4d8ff" stroke-opacity=".28" stroke-width="3" stroke-linecap="round"/>
-  <path d="M70 131h15l16-34 23 66 24-82 18 50h20" fill="none" stroke="#f8fcff" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><title>Offtrack</title><rect x="2" y="2" width="60" height="60" rx="14" fill="#20291e"/><g fill="none" stroke="#aff08e" stroke-width="6" stroke-linecap="square"><path d="M48 23v-7H27c-8 0-14 7-14 16s6 16 14 16h9"/><path d="M23 32h28m-9 0-7 16"/></g></svg>

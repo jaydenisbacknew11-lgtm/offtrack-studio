@@ -18,7 +18,7 @@ export async function makeArt(t:Track,style:number):Promise<Blob>{
   }
   g.restore()
   g.strokeStyle=mid;g.strokeRect(36,36,1128,1128)
-  g.fillStyle=light;g.font='22px monospace';g.fillText('514 SOFTWARE  /  OFFTRACK STUDIO',64,94)
+  g.fillStyle=light;g.font='22px monospace';g.fillText('OFFTRACK STUDIO',64,94)
   g.fillStyle='#fff';g.font='bold 100px sans-serif';g.fillText(t.profile.title||'Untitled',64,1002,1072)
   g.fillStyle=light;g.font='35px sans-serif';g.fillText(t.profile.artist||'',68,1075,1064)
   return canvasBlob(c)
