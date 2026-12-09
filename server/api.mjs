@@ -1,3 +1,4 @@
+import {spotifyTrackId} from './spotify-links.mjs'
 import {cleanTitle, version} from './music-text.mjs'
 export {cleanTitle, version} from './music-text.mjs'
 const WINDOW = 60_000
@@ -85,6 +86,29 @@ const decode = s=>s.replace(/&(?:amp|quot|apos|lt|gt|#\d+|#x[\da-f]+);/gi, m=>{
   const code=t[1]==='x'?parseInt(t.slice(2),16):Number(t.slice(1))
   return code>0 && code<=0x10ffff?String.fromCodePoint(code):''
 })
+function spotifyImage(url) {
+  return /^https:\/\/i\.scdn\.co\/image\/[a-f0-9]{20,80}$/.test(url)
+}
+async function spotifyRecording(id,f) {
+  const url='https://open.spotify.com/track/'+id
+  const html=await (await read(await upstream(url,f,{},4500),600_000)).text()
+  const meta=name=>{
+    const value=html.match(new RegExp('<meta property="'+name+'" content="([^"]*)"'))?.[1]
+    return value?decode(value):''
+  }
+  const title=plain(meta('og:title'),180)
+  const [artist,album,kind,year]=meta('og:description').split(' · ')
+  if (!title || !artist || !album || kind!=='Song' || meta('og:url')!==url) throw Error('Spotify track metadata is unavailable.')
+  let date=/^\d{4}$/.test(year)?year:''
+  for(const [,raw] of html.matchAll(/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/gs)) {
+    try {
+      const data=JSON.parse(raw)
+      if(data.url===url && /^\d{4}-\d{2}-\d{2}$/.test(data.datePublished)) date=data.datePublished
+    } catch { /* Keep the public year if structured metadata is unavailable. */ }
+  }
+  const image=meta('og:image')
+  return {source:'Spotify',url,title,artist:plain(artist,150),album:plain(album,150),date,cover:spotifyImage(image)?image:'',confidence:'High'}
+}
 let soundCloudToken
 async function soundCloudTrack(url, env, f) {
   if(!env.SOUNDCLOUD_CLIENT_ID || !env.SOUNDCLOUD_CLIENT_SECRET) return
@@ -115,11 +139,17 @@ async function soundCloudTrack(url, env, f) {
       }
     }catch{ /* The public metadata is still useful if the official download fails. */ }
   }
-  return {title:data.title,description:data.description,thumbnail_url:data.artwork_url,author_name:data.user?.username,download}
+  return {title:data.title,description:data.description,thumbnail_url:data.artwork_url,author_name:data.user?.username,genre:data.genre,download}
 }
 async function inspect(input, env, f) {
   const url=sourceURL(input)
   const provider=identify(url.hostname)
+  if(url.hostname==='open.spotify.com') {
+    const id=spotifyTrackId(url.href)
+    if(!id)throw Error('Paste a Spotify track URL.')
+    const match=await spotifyRecording(id,f)
+    return {provider:'Spotify',title:match.title,creator:match.artist,thumbnail:match.cover,version:version(match.title),direct:false,match}
+  }
   if (provider==='Direct audio') return {provider,title:cleanTitle(decodeURIComponent(url.pathname.split('/').pop()||'').replace(/\.(mp3|m4a|wav|flac)$/i,'')),direct:true}
   let data
   if (provider==='Bandcamp') {
@@ -151,12 +181,20 @@ async function inspect(input, env, f) {
     }
   }
   const raw=plain(data.title)
+  const description=plain(data.description,4000)
+  const explicitCredit=label=>plain(description.match(new RegExp('^\\s*(?:'+label+')\\s*:\\s*([^\\r\\n]+)','im'))?.[1]?.trim(),150)
+  const credits={
+    artist:explicitCredit('artist|performed by'),
+    remixer:explicitCredit('remix by|remixer|edit by'),
+    genre:plain(data.genre,150)||explicitCredit('genre'),
+    originalSong:explicitCredit('original song|original track'),
+  }
   if (!raw && !data.embed_product_id) throw Error('This source did not return a public title.')
-  return {provider,title:cleanTitle(raw),creator:plain(data.author_name)||(provider==='TikTok'?url.pathname.match(/^\/(@[^/]+)\/video\//)?.[1]||'':''),description:plain(data.description,4000),thumbnail:plain(data.thumbnail_url,800),version:version(raw),direct:false,...(data.download?{download:data.download}:{})}
+  return {provider,title:cleanTitle(raw),creator:plain(data.author_name)||(provider==='TikTok'?url.pathname.match(/^\/(@[^/]+)\/video\//)?.[1]||'':''),description,...(Object.values(credits).some(Boolean)?{credits}:{}),thumbnail:plain(data.thumbnail_url,800),version:version(raw),direct:false,...(data.download?{download:data.download}:{})}
 }
 async function artwork(raw,f) {
   const url=sourceURL(raw)
-  const allowed=u=> /^is\d+-ssl\.mzstatic\.com$/.test(u.hostname) || (u.hostname==='coverartarchive.org' && /^\/release\/[\da-f-]{36}\/front-500$/.test(u.pathname))
+  const allowed=u=> spotifyImage(u.href) || /^is\d+-ssl\.mzstatic\.com$/.test(u.hostname) || (u.hostname==='coverartarchive.org' && /^\/release\/[\da-f-]{36}\/front-500$/.test(u.pathname))
   if (!allowed(url)) return json({error:'Unsupported artwork provider.'},400)
   let response=await upstream(url,f)
   for(let n=0;response.status>=300 && response.status<400 && n<4;n++) {
@@ -203,7 +241,12 @@ export async function api(request,env={},f=fetch) {
     else if(pathname==='/api/search') {
       const title=p.get('title')?.trim(), artist=p.get('artist')?.trim()||''
       if(!title || title.length>180 || artist.length>150) return json({error:'Enter a song title up to 180 characters.'},400)
-      value=await catalog(title,artist,env,f,p.get('country')==='FR'?'FR':'US',Math.max(0,Math.min(36000,Number(p.get('duration'))||0)))
+      const id=spotifyTrackId(p.get('source'))
+      const spotify=id&&!version(title)
+        ? spotifyRecording(id,f).then(match=>score(title,artist,match.title,match.artist)==='High'?match:null).catch(()=>null)
+        : Promise.resolve(null)
+      const [result,match]=await Promise.all([catalog(title,artist,env,f,p.get('country')==='FR'?'FR':'US',Math.max(0,Math.min(36000,Number(p.get('duration'))||0))),spotify])
+      value=match?{...result,matches:[match,...result.matches]}:result
     } else if(pathname==='/api/release') {
       const releaseId=p.get('release'),recordingId=p.get('recording')
       const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i

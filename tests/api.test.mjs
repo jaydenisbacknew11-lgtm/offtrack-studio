@@ -34,6 +34,15 @@ test('link inspection uses the public endpoint and disables media download for Y
   })
   assert.deepEqual(await response.json(),{provider:'YouTube',title:'DJ - Edit',creator:'Artist',description:'',thumbnail:'',version:'Edit',direct:false})
 })
+test('custom upload credits come from explicit source labels',async()=>{
+  const response=await api(req('/api/import?url=https%3A%2F%2Fyoutu.be%2Fcustom'),{},async()=>
+    Response.json({title:'First x Second (SATIRE)',author_name:'Uploader',description:'Genre: Electronic\nRemix by: Custom DJ'}))
+  const result=await response.json()
+  assert.equal(result.version,'Mashup')
+  assert.equal(result.credits.genre,'Electronic')
+  assert.equal(result.credits.remixer,'Custom DJ')
+  assert.equal(result.credits.artist,'')
+})
 test('rate limits requests per address',async()=>{
   for(let n=0;n<45;n++)assert.equal((await api(req('/api/nope','limit-test'))).status,404)
   assert.equal((await api(req('/api/nope','limit-test'))).status,429)

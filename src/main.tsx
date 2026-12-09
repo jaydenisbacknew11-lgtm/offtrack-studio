@@ -87,7 +87,9 @@ function App(){
     const profile={...entry.profile}
     const provenance={...entry.provenance}
     for(const field of fields){
-      if(!target || (!target.profile[field] && !target.locks?.includes(field))){
+      const hasEmbeddedValue=tags[field as keyof typeof tags]&&!inferredFields.includes(field as typeof inferredFields[number])
+      const replaceGuess=field!=='title'&&field!=='version'&&target?.provenance?.[field]==='inferred'&&hasEmbeddedValue
+      if(!target || ((!target.profile[field] || replaceGuess) && !target.locks?.includes(field))){
         if(tags[field as keyof typeof tags]){
           profile[field]=tags[field as keyof typeof tags]
           provenance[field]=inferredFields.includes(field as typeof inferredFields[number])?'inferred':'embedded'
@@ -121,17 +123,17 @@ function App(){
   })
   const lookup=async(track:Track,intelligent=false)=>{
     if(!track.profile.title.trim()) throw Error(t('Enter a song title first.','Saisissez d’abord un titre.'))
-    const result=await catalogLookup({title:track.profile.title.trim(),artist:track.profile.artist.trim(),country:lang==='fr'?'FR':'US',duration:track.duration?String(Math.round(track.duration)):''})
+    const result=await catalogLookup({title:track.profile.title.trim(),artist:track.profile.artist.trim(),country:lang==='fr'?'FR':'US',duration:track.duration?String(Math.round(track.duration)):'',...(verifiedSpotifyTrack(track.source)?{source:track.source!.url!}:{})})
     setMatches(result.matches)
     if(result.cached)say(t('Showing cached catalog results.','Résultats du catalogue en cache.'))
-    if(intelligent && !track.profile.version && !variant(track.profile.title) && track.provenance?.artist!=='inferred'){
+    if(intelligent && !track.profile.version && !variant(track.profile.title)){
       const exact=result.matches.filter(m=>m.confidence==='High' && !variant(m.title||''))
       const sameAlbum=exact.filter(m=>track.profile.album && m.album?.toLowerCase()===track.profile.album.toLowerCase())
-      const best=sameAlbum[0] ?? (exact.length===1?exact[0]:undefined)
+      const best=exact.find(m=>m.source==='Spotify') ?? sameAlbum[0] ?? (exact.length===1?exact[0]:undefined)
       if(best){
         const next={...track,profile:{...track.profile},provenance:{...track.provenance},match:best}
         for(const f of fields){
-          const values=[...new Set((sameAlbum.length?sameAlbum:[best]).map(candidate=>candidate[f]).filter(Boolean))]
+          const values=[...new Set((best.source==='Spotify'?[best]:sameAlbum.length?sameAlbum:[best]).map(candidate=>candidate[f]).filter(Boolean))]
           if(next.profile[f] || track.locks?.includes(f) || values.length!==1)continue
           next.profile[f]=values[0]!
           next.provenance[f]='catalog'
@@ -146,9 +148,9 @@ function App(){
     let url:URL
     try{url=new URL(link.trim())}catch{throw Error(t('Enter a valid HTTPS link.','Saisissez un lien HTTPS valide.'))}
     if(url.protocol!=='https:'||url.username||url.password||url.port)throw Error(t('Enter a public HTTPS link.','Saisissez un lien HTTPS public.'))
-    const platform=/^(?:www\.|m\.|music\.)?youtube\.com$|^youtu\.be$|^(?:(?:www|vm|vt)\.)?tiktok\.com$|^(?:(?:www|m|on)\.)?soundcloud\.com$|^(?:[a-z0-9-]+\.)?bandcamp\.com$/i.test(url.hostname)
-    const result=platform?await apiGet<Source & {download?:string}>('import',{url:link.trim()}).catch((error:Error)=>({provider:url.hostname,title:'',direct:false,unavailable:error.message})):{provider:'Direct audio',title:decodeURIComponent(url.pathname.split('/').pop()||'').replace(/\.(mp3|m4a|wav|flac)$/i,''),direct:true}
-    const {download:authorizedDownload,unavailable,...source}=result as Source & {download?:string;unavailable?:string}
+    const platform=/^open\.spotify\.com$/i.test(url.hostname) || /^(?:www\.|m\.|music\.)?youtube\.com$|^youtu\.be$|^(?:(?:www|vm|vt)\.)?tiktok\.com$|^(?:(?:www|m|on)\.)?soundcloud\.com$|^(?:[a-z0-9-]+\.)?bandcamp\.com$/i.test(url.hostname)
+    const result=platform?await apiGet<Source & {download?:string;match?:Match}>('import',{url:link.trim()}).catch((error:Error)=>({provider:url.hostname,title:'',direct:false,unavailable:error.message})):{provider:'Direct audio',title:decodeURIComponent(url.pathname.split('/').pop()||'').replace(/\.(mp3|m4a|wav|flac)$/i,''),direct:true}
+    const {download:authorizedDownload,unavailable,match:sourceMatch,...source}=result as Source & {download?:string;unavailable?:string;match?:Match}
     source.url=source.direct && url.search ? undefined : url.href
     const byline=source.provider==='Bandcamp'||source.provider==='SoundCloud'?source.title.match(/^(.*?)(?:,)? by (.+)$/i):null
     if(byline){source.title=byline[1];source.creator=byline[2]}
@@ -157,8 +159,23 @@ function App(){
     const versionName=source.version||variant(source.title)
     const featuring=title.match(/\s*[([](?:feat\.?|ft\.?|featuring)\s+([^\])]+)[)\]]/i)?.[1]||''
     const remixer=versionName.toLowerCase()==='remix'?title.match(/\s*[([]([^\])]+?)\s+remix[)\]]/i)?.[1]||'':''
-    let track={...newTrack({title,artist:parts.length>1?parts[0]:byline?.[2]||'',version:versionName,featuring,remixer}),source,provenance:{title:'inferred' as const,artist:'inferred' as const,version:'inferred' as const}}
+    let track:Track={...newTrack({title,artist:parts.length>1?parts[0]:byline?.[2]||'',version:versionName,featuring,remixer}),source,provenance:{title:'inferred' as const,artist:'inferred' as const,version:'inferred' as const}}
+    for(const field of ['artist','remixer','genre','originalSong'] as const){
+      const value=source.credits?.[field]
+      if(value){
+        track.profile[field]=value
+        track.provenance={...track.provenance,[field]:'source'}
+      }
+    }
+    if(sourceMatch){
+      for(const field of fields){
+        const value=sourceMatch[field]
+        if(value){track.profile[field]=value;track.provenance={...track.provenance,[field]:'catalog'}}
+      }
+      track={...track,match:sourceMatch}
+    }
     await save(track);open(track);setLink('')
+    if(sourceMatch){setMatches([sourceMatch]);return}
     if(unavailable)say(t('Public metadata is unavailable. The link was saved with your draft.','Les métadonnées publiques sont indisponibles. Le lien a été enregistré dans votre brouillon.'))
     if(source.direct||authorizedDownload){
       const href=authorizedDownload||link.trim()
@@ -371,7 +388,7 @@ function Editor({track,t,busy,save,run,say,attach,attachUrl,back,matches,onFinge
       {tab==='profile'?<>
         <div className="section-title"><div><h2>{t('Track details','Détails de la piste')}</h2><p>{t('Edit the information embedded in your MP3.','Modifiez les informations intégrées au MP3.')}</p></div></div>
         {draft.profile.version&&<div className="notice">{t('Version detected or assigned. Only apply matches for this exact recording.','Version détectée ou attribuée. Appliquez uniquement un résultat pour cet enregistrement.')}</div>}
-        <div className="fields">{fields.map(field=><div className="metadata-field" key={field}><label>{t(...labels[field])}{field==='explicit'?<select value={draft.profile.explicit} onChange={e=>patch(field,e.target.value)}><option value="">{t('Unknown','Inconnu')}</option>{[['Explicit','Explicite'],['Not explicit','Non explicite'],['Clean','Censuré']].map(([a,b])=><option value={a} key={a}>{t(a,b)}</option>)}</select>:<input maxLength={field==='title'?180:field==='isrc'?12:150} placeholder={field==='date'?'YYYY-MM-DD':undefined} value={draft.profile[field]||''} onChange={e=>patch(field,e.target.value)}/>}</label><div className="metadata-field-meta"><small>{draft.profile[field]?(draft.provenance?.[field]==='catalog'?t('Catalog match','Résultat du catalogue'):draft.provenance?.[field]==='embedded'?t('File tag','Tag du fichier'):draft.provenance?.[field]==='inferred'?t('Inferred','Déduit'):draft.provenance?.[field]==='manual'?t('Edited','Modifié'):t('Saved','Enregistré')):t('Unavailable','Indisponible')}</small>
+        <div className="fields">{fields.map(field=><div className="metadata-field" key={field}><label>{t(...labels[field])}{field==='explicit'?<select value={draft.profile.explicit} onChange={e=>patch(field,e.target.value)}><option value="">{t('Unknown','Inconnu')}</option>{[['Explicit','Explicite'],['Not explicit','Non explicite'],['Clean','Censuré']].map(([a,b])=><option value={a} key={a}>{t(a,b)}</option>)}</select>:<input maxLength={field==='title'?180:field==='isrc'?12:150} placeholder={field==='date'?'YYYY-MM-DD':undefined} value={draft.profile[field]||''} onChange={e=>patch(field,e.target.value)}/>}</label><div className="metadata-field-meta"><small>{draft.profile[field]?(draft.provenance?.[field]==='catalog'?t('Catalog match','Résultat du catalogue'):draft.provenance?.[field]==='source'?t('Source credit','Crédit de la source'):draft.provenance?.[field]==='embedded'?t('File tag','Tag du fichier'):draft.provenance?.[field]==='inferred'?t('Inferred','Déduit'):draft.provenance?.[field]==='manual'?t('Edited','Modifié'):t('Saved','Enregistré')):t('Unavailable','Indisponible')}</small>
         <button className="icon-button" type="button" aria-pressed={draft.locks?.includes(field)||false} aria-label={t('Lock ','Verrouiller ')+t(...labels[field])} onClick={()=>update({...draft,locks:draft.locks?.includes(field)?draft.locks.filter(value=>value!==field):[...(draft.locks||[]),field]})}>{draft.locks?.includes(field)?<Lock size={15}/>:<Unlock size={15}/>}</button></div></div>)}</div>
         <div className="action-row"><button className="primary" disabled={!!busy} onClick={()=>void run(t('Saving profile','Enregistrement'),async()=>{await persist(draft);say(t('Profile saved.','Profil enregistré.'))})}><Check size={16}/>{t('Save profile','Enregistrer')}</button><button className="subtle" onClick={()=>download(new Blob([JSON.stringify({profile:draft.profile,source:draft.source,match:draft.match},null,2)],{type:'application/json'}),fileName(draft,'json'))}>{t('Metadata JSON','Métadonnées JSON')}</button></div>
       </>:tab==='art'?<>
@@ -407,10 +424,10 @@ function Editor({track,t,busy,save,run,say,attach,attachUrl,back,matches,onFinge
           <button className="subtle" disabled={!!busy||!audioUrl.trim()}>{t('Attach from URL','Ajouter depuis un lien')}</button>
         </form>
       </section>}
-      <section className="panel"><div className="panel-heading"><span className="tile"><Sparkles size={18}/></span><h2>{t('Catalog matches','Résultats des catalogues')}</h2></div><p>{t('Compare MusicBrainz and Apple Music releases with your track.','Comparez les sorties MusicBrainz et Apple Music à votre piste.')}</p><button className="subtle" disabled={!!busy} onClick={()=>search(draft)}><Search size={16}/>{t('Search catalogs','Rechercher')}</button>
+      <section className="panel"><div className="panel-heading"><span className="tile"><Sparkles size={18}/></span><h2>{t('Catalog matches','Résultats des catalogues')}</h2></div><p>{t('Compare MusicBrainz, Apple Music, and linked Spotify releases with your track.','Comparez les sorties MusicBrainz, Apple Music et Spotify associées à votre piste.')}</p><button className="subtle" disabled={!!busy} onClick={()=>search(draft)}><Search size={16}/>{t('Search catalogs','Rechercher')}</button>
         {fingerprintEnabled&&sound&&<button className="subtle" disabled={!!busy} title={t('Send a fingerprint and duration to AcoustID','Envoyer une empreinte et la durée à AcoustID')} onClick={onFingerprint}>{t('Identify by fingerprint','Identifier par empreinte')}</button>}
         {draft.match&&<p className="notice">{draft.match.source} · <span className="match-confidence" data-confidence={draft.match.confidence.toLowerCase()}>{t(draft.match.confidence,({High:'Élevée',Medium:'Moyenne',Low:'Faible'})[draft.match.confidence])}</span></p>}
-        {matches.slice(0,10).map((m,i)=><article className="match" key={i}><strong>{m.title} · {m.artist}</strong><small>{m.album||''} · {m.url&&/^https:\/\//.test(m.url)?<a href={m.url} target="_blank" rel="noreferrer">{m.source}</a>:m.source} · {t(m.confidence,({High:'Élevée',Medium:'Moyenne',Low:'Faible'})[m.confidence])}</small><div className="action-row"><button className="subtle" disabled={!!busy||!canApply(m)} onClick={()=>apply(m)}>{t('Apply tags','Utiliser les tags')}</button>{m.cover&&<button className="subtle" disabled={!canApply(m)||!!busy} onClick={()=>useCover(m.cover!)}>{t('Preview cover','Voir la pochette')}</button>}</div></article>)}
+        {(matches.length?matches:draft.match?[draft.match]:[]).slice(0,10).map((m,i)=><article className="match" key={i}><strong>{m.title} · {m.artist}</strong><small>{m.album||''} · {m.url&&/^https:\/\//.test(m.url)?<a href={m.url} target="_blank" rel="noreferrer">{m.source}</a>:m.source} · {t(m.confidence,({High:'Élevée',Medium:'Moyenne',Low:'Faible'})[m.confidence])}</small><div className="action-row"><button className="subtle" disabled={!!busy||!canApply(m)} onClick={()=>apply(m)}>{t('Apply tags','Utiliser les tags')}</button>{m.cover&&<button className="subtle" disabled={!canApply(m)||!!busy} onClick={()=>useCover(m.cover!)}>{t('Preview cover','Voir la pochette')}</button>}</div></article>)}
       </section>
       {spotifyUrl&&<section className="panel"><h2>Spotify</h2><p>{spotifyTrack?t('Verified recording. Use the plus button in Spotify to save it to Your Library.','Enregistrement vérifié. Utilisez le bouton plus dans Spotify pour l’ajouter à votre bibliothèque.'):t('Check the results for the same recording before saving it in Spotify.','Vérifiez que le résultat correspond à l’enregistrement avant de le sauvegarder dans Spotify.')}</p><a className="subtle inline" href={spotifyUrl} target="_blank" rel="noreferrer">{spotifyTrack?t('Open in Spotify','Ouvrir dans Spotify'):t('Search on Spotify','Rechercher sur Spotify')} <ArrowRight size={14}/></a></section>}
       {draft.source&&<section className="panel"><h2>{t('Source','Source')} · {draft.source.provider}</h2><p>{draft.source.creator||''}</p>{draft.source.thumbnail&&/^https:\/\//.test(draft.source.thumbnail)&&<img className="source-thumb" src={draft.source.thumbnail} referrerPolicy="no-referrer" alt={t('Source thumbnail','Vignette de la source')}/>}<p>{draft.source.description}</p>{draft.source.url&&/^https:\/\//.test(draft.source.url)&&<a className="subtle inline" href={draft.source.url} target="_blank" rel="noreferrer">{t('Open source','Ouvrir la source')} <ArrowRight size={14}/></a>}</section>}

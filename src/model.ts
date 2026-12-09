@@ -4,9 +4,9 @@ export const fields = ['title','artist','featuring','remixer','album','albumArti
 export type Field = typeof fields[number]
 export type Profile = Record<Field,string>
 export type Match = Partial<Profile> & {source:string;confidence:'High'|'Medium'|'Low';cover?:string;url?:string;releaseId?:string;recordingId?:string}
-export type Source = {provider:string;title:string;creator?:string;description?:string;thumbnail?:string;version?:string;direct:boolean;url?:string}
+export type Source = {provider:string;title:string;creator?:string;description?:string;thumbnail?:string;version?:string;direct:boolean;url?:string;credits?:Partial<Pick<Profile,'artist'|'remixer'|'genre'|'originalSong'>>}
 export type Edits = {start:number;end:number;fadeIn:number;fadeOut:number;normalize:boolean;quality:number}
-export type Track = {id:string;created:number;updated:number;favorite:boolean;exported:number[];profile:Profile;edits:Edits;audio?:Blob;cover?:Blob;file?:string;hash?:string;format?:string;duration?:number;bitrate?:number;source?:Source;match?:Match;locks?:Field[];provenance?:Partial<Record<Field,'inferred'|'embedded'|'catalog'|'manual'>>}
+export type Track = {id:string;created:number;updated:number;favorite:boolean;exported:number[];profile:Profile;edits:Edits;audio?:Blob;cover?:Blob;file?:string;hash?:string;format?:string;duration?:number;bitrate?:number;source?:Source;match?:Match;locks?:Field[];provenance?:Partial<Record<Field,'inferred'|'embedded'|'catalog'|'manual'|'source'>>}
 interface StudioDB extends DBSchema {tracks:{key:string;value:Track}; lookup:{key:string;value:{time:number;result:CatalogResult}}}
 const db=()=> openDB<StudioDB>('offtrack-studio',2,{upgrade(db,oldVersion){
   if(oldVersion<1)db.createObjectStore('tracks',{keyPath:'id'})
