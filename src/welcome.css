@@ -108,6 +108,8 @@
 .faq details{padding-block:18px}
 .faq details[open] summary{color:var(--green)}
 .site-footer{min-height:95px}
+.footer-brand{display:grid;gap:5px}
+.footer-brand p{font-size:13px}
 @media(max-width:850px){
   .wrap{width:calc(100% - 40px)}
   .site-hero,.install-grid{grid-template-columns:minmax(0,1fr);gap:22px}
