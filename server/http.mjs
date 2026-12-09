@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import sirv from 'sirv'
 import {api} from './api.mjs'
+import {windowsDownload} from './windows-download.mjs'
 
 const directory = fileURLToPath(new URL('../dist/', import.meta.url))
 const sharedHeaders = readFileSync(new URL('../public/_headers', import.meta.url), 'utf8')
@@ -18,6 +19,7 @@ const server = createServer(async (req, res) => {
   res.setHeader('X-Offtrack-App', 'Offtrack Studio')
   for (const [name, value] of sharedHeaders) res.setHeader(name, value)
   const url = new URL('http://localhost' + req.url)
+  if (await windowsDownload(url.pathname, req, res)) return
   if (url.pathname.startsWith('/api/')) {
     try {
       const forwarded = String(req.headers['x-forwarded-for'] || '').split(',').at(-1)?.trim()

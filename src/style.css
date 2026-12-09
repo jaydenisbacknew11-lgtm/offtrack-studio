@@ -355,3 +355,17 @@ button:active:not(:disabled){transform:scale(.975)}
   .hero-copy {padding-bottom:22px}
   .hero-actions .primary {min-height:44px}
 }
+
+.windows-install {margin-top:16px;padding:clamp(15px,3vw,28px);display:grid;gap:12px}
+.windows-install-heading {display:flex;gap:11px;align-items:center}
+.windows-install > a {justify-self:start}
+.installer-console {
+  display:flex;align-items:flex-start;gap:10px;background:var(--base);
+  border:1px solid var(--line);border-radius:14px;padding:11px;min-width:0
+}
+.installer-console pre {
+  margin:0;flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;
+  font-size:12px;line-height:1.55;color:var(--text);user-select:text
+}
+.installer-console button {white-space:nowrap}
+@media(max-width:650px){.installer-console{flex-direction:column}.installer-console pre{width:100%}}

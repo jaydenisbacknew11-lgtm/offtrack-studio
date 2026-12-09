@@ -7,3 +7,5 @@
 5. Validate optional creator-enabled SoundCloud downloads with approved app credentials and an authorized test track.
 
 The launch package now includes a Windows x64 CMD installer and Android has an in-app install action. Run the Windows install and Start-menu launch on a physical Windows PC and Android install on a physical Android phone. The production Node server and loopback URL have been smoke-tested on Linux. Hosted Render remains blocked by the missing writable repository.
+
+For the public PowerShell one-command installer, place the Windows ZIP on the production service, set `WINDOWS_INSTALLER_PATH` and `WINDOWS_INSTALLER_PUBLIC=true`, and verify that an unauthenticated Windows client can download and install it. The authenticated preview uses a browser download followed by a verified PowerShell install command.

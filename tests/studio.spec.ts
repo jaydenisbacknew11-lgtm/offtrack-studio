@@ -137,3 +137,18 @@ test('install action handles a browser install prompt',async({page})=>{
   await expect(install).toBeHidden()
   await expect(page.getByRole('button',{name:'Upload audio',exact:true})).toBeVisible()
 })
+
+test('Windows quick install copies a command with the archive checksum',async({page,context})=>{
+  const sha256='a'.repeat(64)
+  await context.grantPermissions(['clipboard-read','clipboard-write'])
+  await page.route('**/api/windows-installer',route=>route.fulfill({json:{
+    filename:'Offtrack-Studio-Windows-x64.zip',sha256,publicDownload:true
+  }}))
+  await page.goto('/#install')
+  const panel=page.getByRole('region',{name:'Install on Windows'})
+  await expect(panel.locator('code')).toContainText('Invoke-WebRequest')
+  await expect(panel.locator('code')).toContainText(sha256)
+  await panel.getByRole('button',{name:'Copy command'}).click()
+  await expect(panel.getByRole('button',{name:'Copied'})).toBeVisible()
+  expect(await page.evaluate(()=>navigator.clipboard.readText())).toContain('Get-FileHash -Algorithm SHA256')
+})
