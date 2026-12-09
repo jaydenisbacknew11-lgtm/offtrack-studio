@@ -27,8 +27,10 @@ Offtrack Studio is the working title for 514 Software's account-free Spotify Loc
 - A Cloudflare deployment requires an authorized account, production contact information for MusicBrainz and any desired provider credentials. No credentials are present in the repository. The authenticated Codex preview is for workspace review.
 - IndexedDB is local and may be evicted by the browser. Import and processing limits and supported formats are in the README.
 
-The current interface uses violet optical glass, translucent layered controls and a floating glass navigation dock. The Studio dashboard pairs import tools with recent tracks. Its layered prism and sphere are original artwork rendered by scripts/render-prism.py.
+The current interface uses charcoal and lime optical glass, translucent layered controls and a floating glass navigation dock. The Studio dashboard pairs import tools with recent tracks. Its layered prism and sphere are original artwork rendered by scripts/render-prism.py.
 
 ## Accounts and Render
 
 Settings uses Supabase Auth for email sign-up, sign-in, recovery and sign-out. The Node entry point and Render Blueprint run the original provider API with the production PWA. Runtime client configuration exposes only the publishable Supabase key. Media remains local. The connected Supabase project is Offtrack Studio under 514software. Hosted email callbacks need the intended public origin and production email delivery configuration.
+
+The 514Software credit reproduces the boxed 514 and wordmark from the supplied reference in the theme colors. File format and confidence chips use distinct accents.

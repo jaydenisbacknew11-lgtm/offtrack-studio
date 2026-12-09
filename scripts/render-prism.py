@@ -1,6 +1,11 @@
 """Orthographic render of the floating layers used in the Studio masthead."""
 import numpy as np
 from PIL import Image
+import argparse
+
+parser = argparse.ArgumentParser()
+parser.add_argument('--lime', action='store_true')
+lime = parser.parse_args().lime
 w,h=840,620
 y,x=np.mgrid[:h,:w]
 x=(x-w*.5)/178
@@ -44,4 +49,9 @@ spot=np.exp(-((u+.35)**2+(v-.52)**2)/.035)
 streak=np.exp(-((v+.33+u*.44)/.16)**2)
 orb=np.stack([65+160*ring+190*spot+70*streak,57+174*ring+185*spot+99*streak,139+100*ring+130*spot+92*streak],axis=-1)
 rgb[r<1]=orb[r<1];alpha[r<1]=255
-Image.fromarray(np.uint8(np.dstack((rgb.clip(0,255),alpha)))).save('public/prism.webp',quality=94)
+if lime:
+    light = rgb @ np.array([.2, .33, .47])
+    saturation = (rgb.max(axis=2) - rgb.min(axis=2)) / 255
+    rgb = np.stack([light * (.93 - saturation * .22), light * (1.10 + saturation * .27), light * (.83 - saturation * .38)], axis=-1)
+output = 'public/prism-lime.webp' if lime else 'public/prism.webp'
+Image.fromarray(np.uint8(np.dstack((rgb.clip(0, 255), alpha)))).save(output, quality=94)
