@@ -15,6 +15,7 @@ const sharedHeaders = readFileSync(new URL('../public/_headers', import.meta.url
 const assets = sirv(directory, {etag:true, gzip:true})
 
 const server = createServer(async (req, res) => {
+  res.setHeader('X-Offtrack-App', 'Offtrack Studio')
   for (const [name, value] of sharedHeaders) res.setHeader(name, value)
   const url = new URL('http://localhost' + req.url)
   if (url.pathname.startsWith('/api/')) {
@@ -41,4 +42,4 @@ const server = createServer(async (req, res) => {
   res.setHeader('Cache-Control', url.pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache')
   assets(req, res, () => res.writeHead(404).end('Not found'))
 })
-server.listen(Number(process.env.PORT || 3000), '0.0.0.0')
+server.listen(Number(process.env.PORT || 3000), process.env.BIND_HOST || '0.0.0.0')

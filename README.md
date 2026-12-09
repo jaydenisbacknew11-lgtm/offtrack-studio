@@ -91,3 +91,17 @@ Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in the server environment. For
 For hosted sign-up confirmation and password reset, set the canonical website under **Supabase → Authentication → URL Configuration → Site URL**. Add each exact callback to Redirect URLs, including the deployed origin followed by `/?account=1`. Use the same setting for the authenticated cloud preview if accounts need email callbacks there. Configure production SMTP for delivery to regular users. Supabase's built-in mail service is for testing and restricts recipients.
 
 Connect the Git repository in **Render → New → Blueprint** and choose `render.yaml`. Enter the two Supabase settings and the MusicBrainz contact user agent when prompted. The manifest requests a free web service. Render serves the health check at `/api/health`. Optional YouTube metadata and SoundCloud app credentials can be added as server environment variables. The account API uses only a Supabase publishable key, and the application never needs a Supabase service-role key.
+
+## Install on Windows and Android
+
+### Windows x64
+
+Extract the Windows ZIP, open Command Prompt in the extracted folder, and run `Install.cmd`. Open **Offtrack Studio** from the Start menu afterward. To try the extracted version first, run `Offtrack.cmd`.
+
+The app opens in its own Microsoft Edge window. The bundled Node runtime serves the studio from `http://127.0.0.1:51954`. Import, editing, and export work as a guest. Online metadata and optional account actions need internet access. If self-hosting account email callbacks for this build, allow `http://127.0.0.1:51954/?account=1` in Supabase.
+
+To rebuild the ZIP, run `npm ci` and `npm run build`. Download the official Node.js 24.22.3 Windows x64 executable and matching license, then run `python scripts/package-windows.py node.exe NODE-LICENSE.txt Offtrack-Studio-Windows-x64.zip`. The packager verifies the Windows executable against the pinned SHA-256 and copies only publishable Supabase configuration.
+
+### Android
+
+Open the HTTPS app in Chrome and tap **Install app**. If Chrome doesn't display its install dialog, use **⋮ → Add to Home screen** or **Install app**. The installed app launches in a standalone window. Import and export work as a guest.

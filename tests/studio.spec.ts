@@ -121,3 +121,19 @@ test('login has a dedicated screen and a guest return path',async({page},info)=>
   await page.getByRole('button',{name:'Continue as guest'}).click()
   await expect(page.getByRole('heading',{name:/Outside the catalog/})).toBeVisible()
 })
+
+test('install action handles a browser install prompt',async({page})=>{
+  await page.goto('/')
+  await expect(page.getByRole('heading',{name:/Outside the catalog/})).toBeVisible()
+  await page.evaluate(()=>{
+    const event=Object.assign(new Event('beforeinstallprompt',{cancelable:true}),{
+      prompt: async()=>({outcome:'accepted'})
+    })
+    window.dispatchEvent(event)
+  })
+  const install=page.getByRole('button',{name:'Install app',exact:true})
+  await expect(install).toBeVisible()
+  await install.click()
+  await expect(install).toBeHidden()
+  await expect(page.getByRole('button',{name:'Upload audio',exact:true})).toBeVisible()
+})

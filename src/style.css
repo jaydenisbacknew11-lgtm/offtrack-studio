@@ -346,3 +346,12 @@ button:active:not(:disabled){transform:scale(.975)}
   .login-shell .account-panel {padding:20px 16px;border-left:0;border-top:1px solid var(--rim)}
 }
 @media(max-width:380px){.mobile-brand{font-size:18px;gap:6px}.header{padding-inline:9px}.header-tools .icon-button{min-width:33px}}
+
+.install-action {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.install-action p {display:flex;align-items:center;gap:6px}
+@media(max-width:650px) {
+  .install-action {margin-bottom:8px}
+  .install-action .subtle {min-height:38px}
+  .hero-copy {padding-bottom:22px}
+  .hero-actions .primary {min-height:44px}
+}

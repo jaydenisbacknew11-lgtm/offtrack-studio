@@ -1,3 +1,4 @@
+import {InstallAction} from './install'
 import {Account} from './account'
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
@@ -217,7 +218,7 @@ function App(){
     </aside>
     <div className="body">
       <header className="header"><div className="breadcrumb"><button className="icon-button" aria-expanded={!compactNav} aria-label={t('Toggle sidebar','Basculer la barre latérale')} onClick={()=>setCompactNav(!compactNav)}><LayoutGrid size={16}/></button><span>Offtrack Studio</span><ChevronRight size={14}/><strong>{shellT}</strong></div><button className="mobile-brand" onClick={()=>navigate('Studio')}><Mark/> Offtrack.</button><div className="header-tools">{page!=='Account'&&<button className="subtle account-entry" onClick={()=>navigate('Account')}><LogIn size={16}/>{t('Log in','Connexion')}</button>}<span className="private"><span/>{t('On-device processing','Traitement local')}</span><button className="icon-button" aria-label={t('Toggle theme','Changer le thème')} title={t('Toggle theme','Changer le thème')} onClick={()=>setTheme(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun size={17}/>:<Moon size={17}/>}</button><button className="icon-button language" aria-label={t('Switch to French','Passer en anglais')} onClick={()=>setLang(lang==='en'?'fr':'en')}>{lang.toUpperCase()}</button></div></header>
-      <main>
+      <main><InstallAction t={t}/>
         <motion.div key={active?.id||page} initial={{opacity:0,y:7,scale:.996}} animate={{opacity:1,y:0,scale:1}} transition={{duration:.23}} className="page">
         {active?<Editor key={active.id} track={active} t={t} busy={busy} save={save} run={run} say={say} attach={()=>filePicker(active)} back={()=>navigate('Studio')} matches={matches} search={draft=>void run(t('Searching catalogs','Recherche'),()=>lookup(draft))} onPlay={()=>void play(active)} playing={playing===active.id} clock={player.current?.dataset.track===active.id?clock:0} onSeek={value=>{if(player.current?.dataset.track===active.id){player.current.currentTime=value;setClock(value)}else{seek.current=value;void play(active)}}} onExport={singleExport} prepared={prepared?.id===active.id?prepared.file:null} onGuide={()=>navigate('Spotify guide')} onDelete={()=>void run(t('Removing track','Suppression'),async()=>{await removeTrack(active.id);setTracks(prev=>prev.filter(x=>x.id!==active.id));navigate('Library')})}/>
           :page==='Account'?<div className="login-view">

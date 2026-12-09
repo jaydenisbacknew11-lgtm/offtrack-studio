@@ -5,3 +5,5 @@
 3. Set the Render origin and exact account callback in Supabase. Configure email delivery and verify sign-up confirmation, sign-in, reset, and sign-out end to end with an authorized test account.
 4. Check installation, MP3 saving, native share, and Spotify Local Files on a physical iPhone and Android device.
 5. Validate optional creator-enabled SoundCloud downloads with approved app credentials and an authorized test track.
+
+The launch package now includes a Windows x64 CMD installer and Android has an in-app install action. Run the Windows install and Start-menu launch on a physical Windows PC and Android install on a physical Android phone. The production Node server and loopback URL have been smoke-tested on Linux. Hosted Render remains blocked by the missing writable repository.
