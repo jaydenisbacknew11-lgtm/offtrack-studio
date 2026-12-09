@@ -1,6 +1,16 @@
 # Offtrack Studio
 
-**By 514 Software**
+![Offtrack studio screenshot](public/studio-screen.webp)
+
+## Windows setup
+
+Download **Offtrack-Setup-x64.exe** from [GitHub Releases](https://github.com/jaydenisbacknew11-lgtm/offtrack-studio/releases/latest). Once the repository and its first stable release are public, the following PowerShell command downloads the latest installer and checks its SHA-256 against the digest supplied by GitHub.
+
+```powershell
+iwr -useb https://raw.githubusercontent.com/jaydenisbacknew11-lgtm/offtrack-studio/main/install.ps1 | iex
+```
+
+Launch **Offtrack** from Start. Use **Update or repair** to reinstall the latest release. Remove Offtrack through Windows Settings → Apps → Installed apps. Setup bundles Node.js and uses Microsoft Edge. The Windows installer is unsigned.
 
 Your music. Outside the catalog.
 

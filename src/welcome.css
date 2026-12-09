@@ -16,3 +16,4 @@
 .launch-mobile {margin-top:8px}
 .launch-page footer {padding:20px 0;border-top:1px solid var(--line-soft);color:var(--muted);font-size:12px}
 @media(max-width:650px){.launch-hero{grid-template-columns:1fr;min-height:0;padding-top:36px}.launch-hero img{max-width:280px;justify-self:center}.launch-features{grid-template-columns:1fr}.launch-header{padding-block:12px}}
+.studio-shot{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:18px;margin:24px 0}.launch-page details{padding:12px 0;border-bottom:1px solid var(--line-soft)}.launch-page summary{cursor:pointer;font-weight:600}.launch-page footer{margin-top:28px}

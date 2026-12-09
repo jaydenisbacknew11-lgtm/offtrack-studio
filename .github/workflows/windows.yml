@@ -24,8 +24,7 @@ jobs:
         run: |
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") { throw 'Tag and package version differ' }
-          Invoke-WebRequest https://nodejs.org/dist/v24.22.3/LICENSE -OutFile node-license.txt
-          python scripts/package-windows.py (Get-Command node).Source node-license.txt Offtrack-Studio-Windows-x64.zip
+          python scripts/package-windows.py (Get-Command node).Source distribution/licenses/NODE-LICENSE.txt Offtrack-Studio-Windows-x64.zip
           if ($LASTEXITCODE) { exit 1 }
           python scripts/prepare-setup.py Offtrack-Studio-Windows-x64.zip
           if ($LASTEXITCODE) { exit 1 }
