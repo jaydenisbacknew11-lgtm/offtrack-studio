@@ -1,3 +1,4 @@
+import {spotifySearch,verifiedSpotifyTrack} from './spotify'
 import {version as variant} from '../server/music-text.mjs'
 import {WindowsInstall} from './windows-install'
 import {InstallAction} from './install'
@@ -97,6 +98,13 @@ function App(){
     await save(next);open(next)
     return next
   }
+  const attachAudioUrl=(track:Track,href:string)=>void run(t('Importing audio','Importation audio'),async()=>{
+    const blob=await remoteAudio(href.trim()).catch(()=>{
+      throw Error(t('This link could not be imported. If the creator offers a download, save it first and attach the file.', 'Ce lien ne peut pas être importé. Si l’artiste propose un téléchargement, enregistrez puis ajoutez le fichier.'))
+    })
+    const filename=decodeURIComponent(new URL(href).pathname.split('/').pop()||'audio')
+    await importFile(blob,filename,track)
+  })
   const importFiles=(files:File[],target:Track|null)=>void run(t('Importing audio','Importation audio'),async()=>{
     if(!files.length)return
     let count=0
@@ -232,7 +240,7 @@ function App(){
       <header className="header"><div className="breadcrumb"><button className="icon-button" aria-expanded={!compactNav} aria-label={t('Toggle sidebar','Basculer la barre latérale')} onClick={()=>setCompactNav(!compactNav)}><LayoutGrid size={16}/></button><span>Offtrack Studio</span><ChevronRight size={14}/><strong>{shellT}</strong></div><button className="mobile-brand" onClick={()=>navigate('Studio')}><Mark/> Offtrack.</button><div className="header-tools">{page!=='Account'&&<button className="subtle account-entry" onClick={()=>navigate('Account')}><LogIn size={16}/>{t('Log in','Connexion')}</button>}<span className="private"><span/>{t('On-device processing','Traitement local')}</span><button className="icon-button" aria-label={t('Toggle theme','Changer le thème')} title={t('Toggle theme','Changer le thème')} onClick={()=>setTheme(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun size={17}/>:<Moon size={17}/>}</button><button className="icon-button language" aria-label={t('Switch to French','Passer en anglais')} onClick={()=>setLang(lang==='en'?'fr':'en')}>{lang.toUpperCase()}</button></div></header>
       <main><InstallAction t={t}/>
         <motion.div key={active?.id||page} initial={{opacity:0,y:7,scale:.996}} animate={{opacity:1,y:0,scale:1}} transition={{duration:.23}} className="page">
-        {active?<Editor key={active.id} track={active} t={t} busy={busy} save={save} run={run} say={say} attach={()=>filePicker(active)} back={()=>navigate('Studio')} matches={matches} onFingerprint={()=>void run(t('Matching audio fingerprint','Identification audio'),async()=>{
+        {active?<Editor key={active.id} track={active} t={t} busy={busy} save={save} run={run} say={say} attach={()=>filePicker(active)} attachUrl={attachAudioUrl} back={()=>navigate('Studio')} matches={matches} onFingerprint={()=>void run(t('Matching audio fingerprint','Identification audio'),async()=>{
           if(!active.audio)return
           const response=await fetch('/api/fingerprint',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:active.audio,signal:AbortSignal.timeout(39000)})
           const result=await response.json()
@@ -287,8 +295,8 @@ function TrackList({items,t,open,playing,onPlay,favorite,selected,select,history
   if(!items.length)return <div className="panel empty"><FolderOpen size={28}/><h3>{t('No tracks here yet','Aucune piste pour le moment')}</h3><p>{t('Imported tracks and saved drafts appear in your library.','Les pistes importées et vos brouillons apparaissent ici.')}</p></div>
   return <div className="track-list">{items.map(track=><div className="track-row" key={track.id}>{select&&<input type="checkbox" aria-label={t('Select ','Sélectionner ')+track.profile.title} checked={selected?.includes(track.id)} onChange={()=>select(track.id)}/>}<button className={'cover-button'+(playing===track.id?' is-playing':'')} disabled={!track.audio} onClick={()=>onPlay(track)} aria-label={(playing===track.id?t('Pause ','Pause '):t('Play ','Lire '))+track.profile.title}><Cover track={track}/><span>{playing===track.id?<Pause size={16} fill="currentColor"/>:<Play size={16} fill="currentColor"/>}</span></button><button className="track-name" onClick={()=>open(track)}><strong>{track.profile.title||t('Untitled track','Piste sans titre')}</strong><small>{track.profile.artist||t('Local track','Piste locale')}</small></button><span className="file-type" data-format={(track.format||'Draft').toLowerCase()}>{track.format||t('Draft','Brouillon')}</span><span className="duration">{history&&track.exported[0]?<details><summary>{new Date(track.exported[0]).toLocaleDateString()}</summary><ul>{track.exported.map((date,i)=><li key={i}>{new Date(date).toLocaleString()}</li>)}</ul></details>:track.duration?time(track.duration):'—'}</span><button className={'icon-button row-icon '+(track.favorite?'favorited':'')} aria-label={track.favorite?t('Remove favorite','Retirer des favoris'):t('Add favorite','Ajouter aux favoris')} onClick={()=>favorite(track)}><Heart size={17} fill={track.favorite?'currentColor':'none'}/></button><button className="icon-button row-icon" onClick={()=>open(track)} aria-label={t('Open track','Ouvrir la piste')}><ChevronRight size={17}/></button></div>)}</div>
 }
-type EditorProps={track:Track;t:T;busy:string;save:(tr:Track)=>Promise<void>;run:(label:string,job:()=>Promise<void>)=>Promise<void>;say:(s:string)=>void;attach:()=>void;back:()=>void;matches:Match[];onFingerprint:()=>void;search:(track:Track)=>void;onPlay:()=>void;playing:boolean;clock:number;onSeek:(n:number)=>void;onExport:(tr:Track)=>void;prepared:File|null;onGuide:()=>void;onDelete:()=>void}
-function Editor({track,t,busy,save,run,say,attach,back,matches,onFingerprint,search,onPlay,playing,clock,onSeek,onExport,prepared,onGuide,onDelete}:EditorProps){
+type EditorProps={track:Track;t:T;busy:string;save:(tr:Track)=>Promise<void>;run:(label:string,job:()=>Promise<void>)=>Promise<void>;say:(s:string)=>void;attach:()=>void;attachUrl:(track:Track,url:string)=>void;back:()=>void;matches:Match[];onFingerprint:()=>void;search:(track:Track)=>void;onPlay:()=>void;playing:boolean;clock:number;onSeek:(n:number)=>void;onExport:(tr:Track)=>void;prepared:File|null;onGuide:()=>void;onDelete:()=>void}
+function Editor({track,t,busy,save,run,say,attach,attachUrl,back,matches,onFingerprint,search,onPlay,playing,clock,onSeek,onExport,prepared,onGuide,onDelete}:EditorProps){
   const canApply=(m:Match)=>{
     const current=draft.profile.version || variant(draft.profile.title)
     const candidate=variant(m.title||'')
@@ -348,7 +356,11 @@ function Editor({track,t,busy,save,run,say,attach,back,matches,onFingerprint,sea
   const duration=draft.duration||0
   const seekPercent=duration?clock/duration:0
   const confirmExit=()=>{if(unsaved.current)setConfirmation('exit');else back()}
+  const [audioUrl,setAudioUrl]=useState('')
   const docs=t('Spotify guide','Guide Spotify')
+  const spotifyTrack=verifiedSpotifyTrack(draft.source)
+  const spotifyUrl=spotifyTrack||(draft.profile.title.trim()&&!draft.profile.version
+    ?spotifySearch(draft.profile.title.trim(),draft.profile.artist.trim()):undefined)
   return <>
     <button className="subtle back" onClick={confirmExit}><ArrowLeft size={17}/>{t('Back to Studio','Retour au Studio')}</button>
     <div className="editor-head panel"><Cover track={draft} large/><div><div className="eyebrow"><AudioLines size={14}/>{t('SONG PROFILE','PROFIL DE LA PISTE')}</div><h1>{draft.profile.title||t('Untitled track','Piste sans titre')}</h1><p>{[draft.profile.artist,draft.format,duration?time(duration):'',draft.bitrate?draft.bitrate+' kbps':''].filter(Boolean).join(' · ')||t('Draft profile','Profil brouillon')}</p></div><button className="primary" disabled={!!busy||!sound} onClick={()=>onExport(draft)}><Download size={17}/>{t('Export MP3','Exporter MP3')}</button></div>
@@ -387,12 +399,20 @@ function Editor({track,t,busy,save,run,say,attach,back,matches,onFingerprint,sea
       </>}
     </section>
     <div className="edit-side">
-      {!sound&&<section className="panel"><h2>{t('Attach audio','Ajouter l’audio')}</h2><p>{t('Use a copy you own or have permission to download.','Utilisez une copie que vous possédez ou que vous êtes autorisé à télécharger.')}</p><button className="primary" onClick={attach}><UploadCloud size={16}/>{t('Browse files','Parcourir')}</button></section>}
+      {!sound&&<section className="panel"><h2>{t('Attach audio','Ajouter l’audio')}</h2><p>{draft.source && !draft.source.direct
+        ? t('This link was imported as metadata. Attach a copy you own or have permission to download to export an MP3.', 'Les métadonnées du lien ont été importées. Ajoutez une copie que vous possédez ou que vous êtes autorisé à télécharger pour exporter un MP3.')
+        : t('Use a copy you own or have permission to download.','Utilisez une copie que vous possédez ou que vous êtes autorisé à télécharger.')}</p><button className="primary" onClick={attach}><UploadCloud size={16}/>{t('Browse files','Parcourir')}</button>
+        <form className="fields" onSubmit={event=>{event.preventDefault();attachUrl(draft,audioUrl)}}>
+          <label>{t('Authorized audio URL','Lien audio autorisé')}<input type="url" value={audioUrl} onChange={event=>setAudioUrl(event.target.value)} placeholder="https://" required/></label>
+          <button className="subtle" disabled={!!busy||!audioUrl.trim()}>{t('Attach from URL','Ajouter depuis un lien')}</button>
+        </form>
+      </section>}
       <section className="panel"><div className="panel-heading"><span className="tile"><Sparkles size={18}/></span><h2>{t('Catalog matches','Résultats des catalogues')}</h2></div><p>{t('Compare MusicBrainz and Apple Music releases with your track.','Comparez les sorties MusicBrainz et Apple Music à votre piste.')}</p><button className="subtle" disabled={!!busy} onClick={()=>search(draft)}><Search size={16}/>{t('Search catalogs','Rechercher')}</button>
         {fingerprintEnabled&&sound&&<button className="subtle" disabled={!!busy} title={t('Send a fingerprint and duration to AcoustID','Envoyer une empreinte et la durée à AcoustID')} onClick={onFingerprint}>{t('Identify by fingerprint','Identifier par empreinte')}</button>}
         {draft.match&&<p className="notice">{draft.match.source} · <span className="match-confidence" data-confidence={draft.match.confidence.toLowerCase()}>{t(draft.match.confidence,({High:'Élevée',Medium:'Moyenne',Low:'Faible'})[draft.match.confidence])}</span></p>}
         {matches.slice(0,10).map((m,i)=><article className="match" key={i}><strong>{m.title} · {m.artist}</strong><small>{m.album||''} · {m.url&&/^https:\/\//.test(m.url)?<a href={m.url} target="_blank" rel="noreferrer">{m.source}</a>:m.source} · {t(m.confidence,({High:'Élevée',Medium:'Moyenne',Low:'Faible'})[m.confidence])}</small><div className="action-row"><button className="subtle" disabled={!!busy||!canApply(m)} onClick={()=>apply(m)}>{t('Apply tags','Utiliser les tags')}</button>{m.cover&&<button className="subtle" disabled={!canApply(m)||!!busy} onClick={()=>useCover(m.cover!)}>{t('Preview cover','Voir la pochette')}</button>}</div></article>)}
       </section>
+      {spotifyUrl&&<section className="panel"><h2>Spotify</h2><p>{spotifyTrack?t('Verified recording. Use the plus button in Spotify to save it to Your Library.','Enregistrement vérifié. Utilisez le bouton plus dans Spotify pour l’ajouter à votre bibliothèque.'):t('Check the results for the same recording before saving it in Spotify.','Vérifiez que le résultat correspond à l’enregistrement avant de le sauvegarder dans Spotify.')}</p><a className="subtle inline" href={spotifyUrl} target="_blank" rel="noreferrer">{spotifyTrack?t('Open in Spotify','Ouvrir dans Spotify'):t('Search on Spotify','Rechercher sur Spotify')} <ArrowRight size={14}/></a></section>}
       {draft.source&&<section className="panel"><h2>{t('Source','Source')} · {draft.source.provider}</h2><p>{draft.source.creator||''}</p>{draft.source.thumbnail&&/^https:\/\//.test(draft.source.thumbnail)&&<img className="source-thumb" src={draft.source.thumbnail} referrerPolicy="no-referrer" alt={t('Source thumbnail','Vignette de la source')}/>}<p>{draft.source.description}</p>{draft.source.url&&/^https:\/\//.test(draft.source.url)&&<a className="subtle inline" href={draft.source.url} target="_blank" rel="noreferrer">{t('Open source','Ouvrir la source')} <ArrowRight size={14}/></a>}</section>}
       <section className="panel"><button className="subtle" onClick={onGuide}><BookOpen size={16}/>{docs}</button><button className="subtle danger" onClick={()=>setConfirmation('delete')}>{t('Delete track','Supprimer la piste')}</button>
       {confirmation&&<ConfirmDialog title={confirmation==='delete'?t('Delete this track?','Supprimer cette piste ?'):t('Discard unsaved edits?','Abandonner les modifications ?')} accept={confirmation==='delete'?t('Confirm delete','Confirmer'):t('Discard edits','Abandonner')} cancel={t('Cancel','Annuler')} onAccept={confirmation==='delete'?onDelete:back} onCancel={()=>setConfirmation(null)}/>}</section>

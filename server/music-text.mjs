@@ -8,7 +8,7 @@ export function cleanTitle(value) {
 
 /** @type {[string, RegExp][]} */
 const versions = [
-  ['Mashup', /\bmash[ -]?up\b/i], ['Slowed + reverb', /\bslowed\b.*\breverb\b/i],
+  ['Mashup', /\bmash[ -]?up\b|\S\s+[x×]\s+\S.*\(satire\)/i], ['Slowed + reverb', /\bslowed\b.*\breverb\b/i],
   ['Nightcore', /\bnightcore\b/i], ['Sped up', /\bsped[ -]?up\b/i], ['Slowed', /\bslowed\b/i],
   ['Remix', /\b(?:remix|bootleg|rework)\b/i], ['Unreleased', /\bunreleased\b/i],
   ['Cover', /(?:\bcover\s+by\b|[([]\s*cover\s*[)\]])/i], ['Instrumental', /\binstrumental\b/i],
